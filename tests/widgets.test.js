@@ -10,7 +10,7 @@ import { runOps } from '../notes-to-study-page/lib/core.js';
 import * as stack from '../notes-to-study-page/widgets/stack.js';
 
 const widgetsDir = fileURLToPath(new URL('../notes-to-study-page/widgets/', import.meta.url));
-const ARG_KINDS = new Set(['int', 'label', 'edge', 'none']);
+const ARG_KINDS = new Set(['int', 'label', 'edge', 'weighted_edge', 'none']);
 const ANSWER_KINDS = new Set(['value', 'value_or_empty']);
 
 for (const file of readdirSync(widgetsDir).filter((f) => f.endsWith('.json'))) {

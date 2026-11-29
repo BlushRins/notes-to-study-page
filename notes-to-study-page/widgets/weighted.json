@@ -1,0 +1,25 @@
+{
+  "id": "weighted",
+  "title": "Weighted graph",
+  "insert_op": "dijkstra",
+  "input": { "hint": "an edge with a weight like A-B:4, or a start node like A", "default": "A-B:4" },
+  "ops": {
+    "add_edge": { "arg": "weighted_edge", "question": null },
+    "dijkstra": { "arg": "label", "question": null },
+    "prim": { "arg": "label", "question": null },
+    "kruskal": {
+      "arg": "none",
+      "question": { "text": "Which edge is checked first?", "answer": "value" }
+    },
+    "step": {
+      "arg": "none",
+      "question": { "text": "Which node or edge does the next step pick?", "answer": "value" }
+    }
+  },
+  "variants": {
+    "first_distance_is_final": { "claim": "a node's distance is final as soon as you first reach it" },
+    "picks_cheapest_edge": { "claim": "Dijkstra goes next to the node with the cheapest edge (like Prim), not the smallest total distance" },
+    "prim_from_last_node": { "claim": "Prim only looks at edges from the node it added last" },
+    "kruskal_no_cycle_check": { "claim": "Kruskal adds the next cheapest edge even if it makes a cycle" }
+  }
+}

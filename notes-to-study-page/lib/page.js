@@ -447,11 +447,17 @@ function freePlay(manifest, widget, opLines) {
   );
 }
 
-const ARG_HELP = { int: 'a whole number', label: 'a node name like A', edge: 'an edge like A-B' };
+const ARG_HELP = {
+  int: 'a whole number',
+  label: 'a node name like A',
+  edge: 'an edge like A-B',
+  weighted_edge: 'an edge with a weight like A-B:4',
+};
 const ARG_PATTERNS = {
   int: /^-?[0-9]+$/,
   label: /^[A-Za-z0-9]{1,8}$/,
   edge: /^[A-Za-z0-9]{1,8}-[A-Za-z0-9]{1,8}$/,
+  weighted_edge: /^[A-Za-z0-9]{1,8}-[A-Za-z0-9]{1,8}:-?[0-9]{1,3}$/,
 };
 
 // Free-play text → an op argument, or null when it doesn't fit the op.
