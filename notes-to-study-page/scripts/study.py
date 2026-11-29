@@ -2,6 +2,7 @@
 """notes-to-study-page command line.
 
     python3 study.py ingest PHOTO [--root DIR]
+    python3 study.py build FOLDER [--root DIR]
 
 ingest copies a JPEG photo of your notes into a new folder under
 ~/study-pages/_incoming/ and prints that folder's path. The copy has its
@@ -12,14 +13,22 @@ photo's fingerprint, orientation and date in ingest.json.
 Only JPEG is accepted for now (eng review D1). PNG and WebP come later.
 Set STUDY_PAGES_DIR, or pass --root, to keep study pages somewhere other
 than ~/study-pages. Study pages never go inside this repo.
+
+build checks the folder's lesson.json (lesson.py, rules 1-6), writes one
+self-contained page.html (photo, styles, code and data inside it, so it
+opens offline) and files the folder under <root>/<topic>/p<page>/.
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as _dt
+import json
 import os
 import sys
+from html import escape
 from pathlib import Path
+from string import Template
 
 import lesson
 
@@ -30,10 +39,22 @@ _SOS, _EOI = 0xDA, 0xD9
 _APP0, _APP1, _APP2, _APP14 = 0xE0, 0xE1, 0xE2, 0xEE
 _STANDALONE = {0x01, *range(0xD0, 0xD8)}  # TEM and RST0-RST7 carry no length
 _REPO = Path(__file__).resolve().parents[2]
+_SKILL = Path(__file__).resolve().parents[1]
+_LIB = _SKILL / "lib"
+_TEMPLATE = _SKILL / "template" / "study-page.html"
+_JSON_LT = chr(92) + "u003c"  # JSON's escape for "<", so note text can't close the script tag
 
 
-class PhotoError(Exception):
-    """The photo can't be ingested; the message says what to do."""
+class StudyError(Exception):
+    """Something the student can fix; the message says what to do."""
+
+
+class PhotoError(StudyError):
+    """The photo can't be ingested."""
+
+
+class BuildError(StudyError):
+    """The page can't be built or filed."""
 
 
 # ------------------------------------------------------------ JPEG cleaning
@@ -192,11 +213,16 @@ def default_root() -> Path:
     return Path(os.environ.get("STUDY_PAGES_DIR", "~/study-pages")).expanduser()
 
 
-def ingest(photo: Path, root: Path) -> Path:
-    """Clean the photo into a new folder under root/_incoming/; return the folder."""
+def _checked_root(root: Path) -> Path:
     root = root.expanduser().resolve()
     if (_REPO / ".git").exists() and root.is_relative_to(_REPO):
-        raise PhotoError(f"study pages must live outside this repo (got {root}); they hold your private notes")
+        raise StudyError(f"study pages must live outside this repo (got {root}); they hold your private notes")
+    return root
+
+
+def ingest(photo: Path, root: Path) -> Path:
+    """Clean the photo into a new folder under root/_incoming/; return the folder."""
+    root = _checked_root(root)
     try:
         data = photo.read_bytes()
     except OSError as exc:
@@ -226,6 +252,156 @@ def ingest(photo: Path, root: Path) -> Path:
     return folder
 
 
+# ------------------------------------------------------------------- build
+
+
+def build(folder: Path, root: Path) -> Path:
+    """Check a lesson folder, write its page.html and file it under root.
+
+    A folder still in root/_incoming/ moves to root/<topic>/p<page>/ first.
+    The build refuses instead of overwriting an existing page, and rebuilds
+    an already-filed folder in place. Returns the path of page.html.
+    """
+    root = _checked_root(root)
+    folder = folder.expanduser().resolve()
+    data = lesson.check_lesson(folder)
+    record = lesson.load_ingest(folder)
+    meta = data["meta"]
+    manifest = lesson.load_manifest(lesson.WIDGETS_DIR, meta["widget"]) if meta["widget"] else None
+    page = render_page(data, record, manifest, folder / record["photo"]["file"])
+
+    target = root / meta["topic"] / f"p{meta['page']}"
+    if folder != target:
+        if folder.parent != root / "_incoming":
+            raise BuildError(
+                f"{folder} doesn't match this lesson's topic and page ({target}); "
+                "build lessons from _incoming/ or from their own topic folder"
+            )
+        if target.exists():
+            raise BuildError(
+                f"there's already a page for {meta['topic']} page {meta['page']} at {target}; "
+                "change meta.page, or move that folder away first"
+            )
+        target.parent.mkdir(parents=True, exist_ok=True)
+        folder.rename(target)
+        folder = target
+    page_path = folder / "page.html"
+    page_path.write_text(page, encoding="utf-8")
+    return page_path
+
+
+def render_page(data: dict, record: dict, manifest: dict | None, photo_path: Path) -> str:
+    """The study page as one self-contained HTML document (eng review D3 and D5).
+
+    Your photo, lines, fill-ins and correction questions are written here as
+    plain, escaped HTML, so they show even without JavaScript. The scripts
+    get the lesson as a JSON block and the code through one import map that
+    holds lib/core.js, lib/page.js and the widget file byte for byte.
+    """
+    meta = data["meta"]
+    lines = data["lines"]
+    title = meta["topic"].replace("-", " ").title()
+    if meta["page"] > 1:
+        title += f", page {meta['page']}"
+    unclear = sum(1 for line in lines if line.get("unclear"))
+    summary = f"from your notes · photo date {record['date']} · {len(lines)} lines read, {unclear} unclear"
+
+    hide_boxes = record["photo"]["orientation"] != 1  # page.js shows them once the photo is turned upright
+    photo = base64.b64encode(photo_path.read_bytes()).decode("ascii")
+    photo_panel = (
+        '<div class="photo-frame">'
+        f'<img src="data:image/jpeg;base64,{photo}" alt="Photo of your notes: {escape(title)}">'
+        + "".join(_box_html(line, hide_boxes) for line in lines)
+        + "</div>"
+    )
+
+    payload = {"orientation": record["photo"]["orientation"], "manifest": manifest, "lesson": data}
+    imports = {"core": _module_url(_LIB / "core.js"), "page": _module_url(_LIB / "page.js")}
+    if manifest is not None:
+        imports["widget"] = _module_url(lesson.WIDGETS_DIR / f"{meta['widget']}.js")
+
+    return Template(_TEMPLATE.read_text(encoding="utf-8")).substitute(
+        title=escape(f"{title}: study page"),
+        topic_title=escape(title),
+        summary=escape(summary),
+        photo_panel=photo_panel,
+        transcript="\n".join(_transcript_html(data, manifest)),
+        data_json=json.dumps(payload, ensure_ascii=False).replace("<", _JSON_LT),
+        import_map=json.dumps({"imports": imports}),
+        widget_note=escape(
+            "Turn on JavaScript to try the hands-on part. Your notes, fill-ins "
+            "and correction questions work without it."
+        ),
+    )
+
+
+def _box_html(line: dict, hidden: bool) -> str:
+    box = line["box"]
+    style = "; ".join(
+        f"{prop}: {box[key] * 100:.4f}%" for prop, key in (("left", "x"), ("top", "y"), ("width", "w"), ("height", "h"))
+    )
+    hidden_attr = " hidden" if hidden else ""
+    return f'<div class="box" data-line="{line["n"]}" style="{style}" title="Line {line["n"]}"{hidden_attr}></div>'
+
+
+def _transcript_html(data: dict, manifest: dict | None) -> list:
+    rows = []
+    corrections = data.get("corrections", [])
+    for line in data["lines"]:
+        n = line["n"]
+        rows.append(
+            f'      <li class="line" data-line="{n}" id="line-{n}">'
+            f'<span class="n">{n}</span><span class="text">{_line_text_html(line)}</span></li>'
+        )
+        for item in data.get("added", []):
+            if item["after_line"] == n:
+                rows.append(f'      <li class="added"><span class="tag">+ added</span>{escape(item["text"])}</li>')
+        for index, item in enumerate(corrections):
+            if item["line"] == n:
+                rows.append(_correction_html(index, item, manifest))
+    return rows
+
+
+def _line_text_html(line: dict) -> str:
+    """Your words, escaped, with unreadable parts shown as [unclear: ...]."""
+    text = line["text"]
+    spans = sorted(line.get("unclear", []))
+    merged: list = []
+    for start, end in spans:
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    out, at = [], 0
+    for start, end in merged:
+        out.append(escape(text[at:start]))
+        out.append(f'<span class="unclear" title="Couldn\'t read these characters">[unclear: {escape(text[start:end])}]</span>')
+        at = end
+    out.append(escape(text[at:]))
+    return "".join(out)
+
+
+def _correction_html(index: int, item: dict, manifest: dict | None) -> str:
+    reading = escape(item["reading"])
+    if manifest is not None and "variant" in item:
+        claim = escape(manifest["variants"][item["variant"]]["claim"])
+        question = f"I read line {item['line']} as “{reading}”, meaning {claim}. Is that what you meant?"
+    else:
+        question = f"I read line {item['line']} as “{reading}”. Is that what you meant?"
+    return (
+        f'      <li class="correction" data-correction="{index}">'
+        f'<p class="question"><span class="badge" aria-hidden="true">?</span>{question}</p>'
+        '<div class="answers" hidden></div>'
+        f'<div class="fix" hidden><p><strong>What\'s wrong:</strong> {escape(item["issue"])}</p>'
+        f'<p><strong>Correct:</strong> {escape(item["correct"])}</p></div>'
+        '<div class="extra"></div></li>'
+    )
+
+
+def _module_url(path: Path) -> str:
+    return "data:text/javascript;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+
+
 # --------------------------------------------------------------------- CLI
 
 
@@ -235,14 +411,20 @@ def main(argv: list | None = None) -> int:
     ingest_cmd = commands.add_parser("ingest", help="copy a JPEG photo into a new lesson folder, without its metadata")
     ingest_cmd.add_argument("photo", type=Path)
     ingest_cmd.add_argument("--root", type=Path, default=None, help="study pages folder (default: ~/study-pages)")
+    build_cmd = commands.add_parser("build", help="check a lesson folder and write its page.html")
+    build_cmd.add_argument("folder", type=Path)
+    build_cmd.add_argument("--root", type=Path, default=None, help="study pages folder (default: ~/study-pages)")
     args = parser.parse_args(argv)
 
+    root = args.root or default_root()
     try:
-        folder = ingest(args.photo, args.root or default_root())
-    except (PhotoError, lesson.LessonError) as exc:
+        if args.command == "ingest":
+            print(ingest(args.photo, root))
+        else:
+            print(build(args.folder, root))
+    except (StudyError, lesson.LessonError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    print(folder)
     return 0
 
 

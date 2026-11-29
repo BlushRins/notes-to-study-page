@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<style>
+  /* "Tutor's margin": your words in graphite, fill-ins in blue pen,
+     corrections on sticky notes. Every layer also has a non-color cue
+     (solid / dashed / double rule) so it survives print and color blindness. */
+  :root {
+    --ground: #f5f7f6;
+    --panel: #ffffff;
+    --ink: #22262a;
+    --muted: #5b636a;
+    --pen: #1f5fa8;
+    --sticky-ink: #7a5c00;
+    --sticky: #fff6d9;
+    --rule: #c9d0cc;
+    --lit: #ffe58a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px;
+    padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--rule);
+  }
+  .topbar h1 { margin: 0; font-size: 20px; }
+  .topbar .summary { margin: 0; color: var(--muted); font-size: 14px; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  .toggles label {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+    padding: 0 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); font-size: 14px;
+  }
+  .panels { display: grid; grid-template-columns: 28fr 32fr 40fr; gap: 24px; padding: 24px; align-items: start; }
+  @media (max-width: 900px) { .panels { grid-template-columns: 1fr; padding: 16px; gap: 16px; } }
+  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; min-width: 0; }
+  .panel > h2 { margin: 0 0 12px; font-size: 13px; letter-spacing: .02em; color: var(--muted); font-weight: 600; }
+
+  /* Photo: the real photo; boxes are outlines drawn on top, never over-painted. */
+  .photo-frame { position: relative; overflow: hidden; border: 1px solid var(--rule); background: #fff; }
+  .photo-frame img { display: block; width: 100%; height: auto; }
+  .photo-frame img.turned { position: absolute; top: 50%; left: 50%; max-width: none; }
+  .box { position: absolute; border: 2px solid transparent; border-radius: 3px; cursor: pointer; }
+  .box.lit { border-color: #e0a800; box-shadow: 0 0 0 2px rgba(224, 168, 0, .25); }
+
+  /* Transcript: one row per line of your notes. */
+  .lines { list-style: none; margin: 0; padding: 0; }
+  .line {
+    display: grid; grid-template-columns: 32px 1fr auto; column-gap: 8px; align-items: center; min-height: 44px;
+    padding: 4px 8px; border-left: 2px solid var(--ink); margin: 4px 0; cursor: pointer;
+    font-size: 17px; line-height: 28px;
+  }
+  .line .n { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .line.lit { background: var(--lit); }
+  .unclear { color: var(--muted); border-bottom: 1px dotted var(--muted); }
+  .fidelity { display: contents; }
+  .fidelity button {
+    grid-column: 3; min-height: 36px; padding: 0 10px; font-size: 13px;
+    border-color: var(--rule); color: var(--muted); background: transparent;
+  }
+  .fidelity textarea { grid-column: 2 / -1; margin-top: 4px; }
+  .added {
+    margin: 4px 0 8px 24px; padding: 4px 8px; border-left: 2px dashed var(--pen);
+    color: var(--pen); font-style: italic;
+  }
+  .added .tag { font-style: normal; font-weight: 600; margin-right: 6px; }
+  .correction {
+    margin: 6px 0 12px 24px; padding: 10px 12px; border: 3px double var(--sticky-ink);
+    border-radius: 6px; background: var(--sticky); color: var(--sticky-ink);
+  }
+  .correction .badge {
+    display: inline-block; width: 22px; height: 22px; margin-right: 6px; text-align: center;
+    border: 1px solid var(--sticky-ink); font-weight: 700; line-height: 20px;
+  }
+  .correction .fix p { margin: 6px 0; }
+  .correction .misread { font-weight: 600; }
+  .hide-added .added, .hide-corrections .correction { display: none; }
+
+  /* Buttons and inputs: at least 44px tall. */
+  button, .answers button {
+    min-height: 44px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 6px;
+    background: var(--panel); color: var(--ink); font: inherit; cursor: pointer;
+  }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
+  .answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .answers button[aria-pressed="true"] { background: var(--sticky-ink); border-color: var(--sticky-ink); color: #fff; }
+  input[type="number"] { min-height: 44px; width: 90px; padding: 0 8px; font: inherit; border: 1.5px solid var(--ink); border-radius: 6px; }
+  textarea { width: 100%; min-height: 44px; font: inherit; padding: 6px; }
+  .hint { color: var(--muted); font-size: 14px; }
+
+  /* Widget: one generic renderer for every data structure. */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .structure { display: flex; gap: 6px; padding: 8px; min-height: 64px; }
+  .structure.column { flex-direction: column; width: 140px; border: 2px solid var(--ink); border-top: none; }
+  .structure.row { flex-direction: row; border: 2px solid var(--ink); border-left: none; border-right: none; }
+  .cell { min-width: 48px; min-height: 48px; display: grid; place-items: center; border: 1px solid var(--ink); background: #fff; font-variant-numeric: tabular-nums; }
+  .cell.first { border-width: 2px; }
+  .empty { color: var(--muted); font-style: italic; padding: 12px; }
+  .step-label { font-variant-numeric: tabular-nums; }
+  .outcome { min-height: 24px; color: var(--muted); }
+  .outcome.error { color: #a1260d; font-weight: 600; }
+  .runs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+  .runs h4 { margin: 0 0 4px; font-size: 14px; }
+  .runs .differs { outline: 3px solid var(--sticky-ink); }
+  .unverified { border: 1px dashed var(--rule); padding: 8px; margin-top: 8px; color: var(--ink); }
+  .unverified strong { color: var(--sticky-ink); }
+  h3 { font-size: 15px; margin: 16px 0 4px; }
+  @media (prefers-reduced-motion: no-preference) { .line, .box { transition: background-color .2s ease-out, border-color .2s ease-out; } }
+  @media print {
+    body { background: #fff; }
+    .toggles, .answers, .controls, .noscript-note { display: none !important; }
+    .panels { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>${topic_title}</h1>
+  <p class="summary">${summary}</p>
+  <div class="toggles" hidden>
+    <label><input type="checkbox" checked disabled> My notes (always on)</label>
+    <label><input type="checkbox" data-layer="added" checked> Added</label>
+    <label><input type="checkbox" data-layer="corrections" checked> Corrections</label>
+  </div>
+</header>
+<main class="panels">
+  <section class="panel photo-panel" aria-labelledby="photo-title">
+    <h2 id="photo-title">YOUR PHOTO (UNTOUCHED)</h2>
+    ${photo_panel}
+  </section>
+  <section class="panel transcript-panel" aria-labelledby="transcript-title">
+    <h2 id="transcript-title">TYPED COPY, WORD FOR WORD</h2>
+    <ol class="lines">
+${transcript}
+    </ol>
+  </section>
+  <section class="panel widget-panel" aria-labelledby="widget-title">
+    <h2 id="widget-title">TRY IT</h2>
+    <div id="widget-root"><p class="noscript-note hint">${widget_note}</p></div>
+  </section>
+</main>
+<script type="application/json" id="lesson-data">${data_json}</script>
+<script type="importmap">${import_map}</script>
+<script type="module">import { start } from 'page'; start();</script>
+</body>
+</html>

@@ -115,7 +115,7 @@ class Ingest(unittest.TestCase):
 
     def test_refuses_a_root_inside_the_repo(self):
         inside = SCRIPTS.parents[1] / "study-pages-test"
-        with self.assertRaises(PhotoError):
+        with self.assertRaises(study.StudyError):
             study.ingest(self.photo, inside)
         self.assertFalse(inside.exists())
 
