@@ -115,7 +115,7 @@ photo ──> study.py ingest ──> Claude (follows SKILL.md) ──> lesson.j
 - If the target folder already exists, the build refuses and asks instead of overwriting.
 - `study.py index` groups pages by `meta.topic`.
 
-Line text is stored verbatim and never rewritten by the build. In the page, lesson JSON sits in `<script type="application/json">` with every `<` in the serialized JSON replaced by the JSON escape `\u003c` (`JSON.parse` turns it back into `<`), and all note text is rendered with `textContent`. A test lesson containing `<`, `&` and `</script>` checks that the built page parses and shows each line verbatim.
+Line text is stored verbatim and never rewritten by the build. `study.py build` writes the photo, transcript, fill-ins and correction question cards into the page as static HTML, escaping all note text with Python's `html.escape`; `lib/page.js` only adds the widget, toggles, linked highlights and the Yes/No reveal (`issue` and `correct` stay hidden until Yes), so your notes stay readable and printable when scripts don't run (eng review D5). Data the scripts need sits in `<script type="application/json">` with every `<` in the serialized JSON replaced by the JSON escape `\u003c` (`JSON.parse` turns it back into `<`), and any text the scripts add uses `textContent`. A test lesson containing `<`, `&` and `</script>` checks that the built page parses and shows each line verbatim, with and without scripts.
 
 **After a rejection** (in `SKILL.md`):
 - For rules 1 to 4, Claude may repair `lesson.json` and rebuild up to 2 times, changing anything except `lines[].text`.
@@ -221,7 +221,7 @@ package.json  README.md  LICENSE
 2. **Does the Claude app return a working interactive page on your phone?** M6 tests two paths:
    - (a) the app runs `study.py build` and hands back `page.html`, and you check whether it opens in the app's preview or the phone's browser with scripts running;
    - (b) a laptop-built page moved to the phone (cloud drive or USB) and opened in the phone's browser.
-   If scripts don't run either way, the fallback for phone study is the printed PDF.
+   If scripts don't run either way, your notes, fill-ins and correction questions still show as plain text (D5), and the printed PDF is the fallback for the hands-on parts.
 3. **Skill and repo name, and license.** The repo is currently `idea`. Pick a name and license (MIT is the usual choice for a skill) before the first public push, and confirm the font's license (believed to be SIL OFL).
 4. **Should a Yes/No answer or a typed "what I wrote" be saved?** In v1 they live only in the open page. Saving them means writing back to `lesson.json`. Deferred.
 
@@ -800,5 +800,45 @@ Keep the plan as written: the fingerprint is recorded after the first build that
 State: approved
 Actual answer: A) Lock at first attempt (recommended), D4, 2026-11-29
 Accepted scope: `lesson.py` records the `lines[].text` hash in `ingest.json` the first time `study.py build` sees a lesson, before rules 1 to 5; every repair and later build must match; redoing a transcription means re-running ingest; unittest adds a repair-that-edits-a-line case. R3 remains pending.
+History: none
+### R3: Who renders the notes text: the build (static HTML) or JavaScript
+Finding: Section 1 #3, INFORMATIONAL, confidence 8/10, docs/designs/notes-to-study-page.md:222 / :118, reviewer Claude (eng review)
+Plan baseline: original proposal: lesson JSON embedded in `<script type="application/json">` and "all note text is rendered with `textContent`" (:118), i.e. JS renders all text; phone fallback "If scripts don't run either way, the fallback for phone study is the printed PDF" (:222). Not previously approved as a rendering split.
+Runtime evidence: none; no code exists. Static read: a JS-only page has no text when scripts do not run, so its print-to-PDF is blank too.
+Comparison grid:
+
+| Choice | Current | A | B |
+|---|---|---|---|
+| R3 static vs JS rendering | JS renders all text from embedded JSON (:118); pending | `study.py build` writes photo, transcript, added notes and correction question cards as static HTML (Python `html.escape`); `lib/page.js` adds widget, toggles, linked highlights and the Yes/No reveal; `issue`/`correct` stay hidden until Yes | JS renders all text (unchanged) |
+| R1 JS joining | approved (D3, import map) | same | same |
+| R2 line-lock timing | approved (D4, first attempt) | same | same |
+| D1 JPEG-first ingest | approved (D1) | same | same |
+| D2 two-file Python layout | approved (D2) | same | same |
+
+Question D5:
+D5 — Should the build write your notes into the page as plain HTML, so they show even when scripts don't run?
+Project/branch/task: notes-to-study-page design review on branch notes-to-study-page-design.
+ELI10: Right now the page draws your notes with JavaScript (notes-to-study-page.md:118). If a phone viewer doesn't run scripts, you'd see a blank page, and the plan's fallback, printing to PDF (:222), would print blank too. Instead, the build can write your photo, typed lines, fill-ins and correction questions straight into the HTML, and JavaScript then only adds the hands-on parts: the widget, the toggles, the linked highlights and the Yes/No reveal.
+Stakes if we pick wrong: on a phone that blocks scripts you get nothing at all, not even your own notes.
+Recommendation: Build writes text because your notes stay readable and printable everywhere, and the hands-on parts still work wherever scripts run.
+Completeness: A=9/10, B=6/10
+Pros / cons: see each option.
+Net: notes that always show versus a single place that draws the page.
+Header: Rendering
+Options:
+A) Build writes text (recommended)
+study.py build writes the photo, transcript, fill-ins and correction question cards as plain HTML (text safely escaped). lib/page.js adds the widget, toggles, highlights and the Yes/No reveal. Corrections stay hidden until Yes. (human: ~4h / CC: ~20min)
+✅ Your notes stay readable and printable even when scripts don't run
+✅ Text shows instantly, before any JavaScript has loaded
+❌ Two places make markup: Python for the text, JS for the interactive parts
+B) JS draws everything
+Keep the plan: the page embeds the lesson data and lib/page.js draws every part. (no extra work)
+✅ One renderer, so all the page's markup lives in one file
+✅ The build stays simpler: it only embeds data and code
+❌ Blank page, and blank PDF, wherever scripts don't run
+
+State: approved
+Actual answer: A) Build writes text (recommended), D5, 2026-11-29
+Accepted scope: `study.py build` writes photo, transcript, fill-ins and correction question cards as static HTML (Python `html.escape`); `lib/page.js` adds widget, toggles, linked highlights and the Yes/No reveal; `issue`/`correct` stay hidden until Yes; the escaping test checks the page with and without scripts.
 History: none
 <!-- gstack:plan-eng-review:end -->
