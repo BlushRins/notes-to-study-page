@@ -315,10 +315,10 @@ function nodeLink(view, compact = false) {
       } else {
         picture.append(svg('line', { class: `edge${kind}`, x1, y1, x2, y2 }));
       }
-      // A weight sits a little before the middle, so two edges that cross
-      // in the middle don't put their weights on the same spot.
+      // A weight sits about a third of the way along its edge, so two edges
+      // that cross in the middle keep their weights apart.
       if (edge.label !== undefined) {
-        labels.push(svg('text', { class: 'edge-label', x: round1(x1 + (x2 - x1) * 0.42), y: round1(y1 + (y2 - y1) * 0.42) }, String(edge.label)));
+        labels.push(svg('text', { class: 'edge-label', x: round1(x1 + (x2 - x1) * 0.35), y: round1(y1 + (y2 - y1) * 0.35) }, String(edge.label)));
       }
     }
     picture.append(...labels);
