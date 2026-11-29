@@ -1,0 +1,23 @@
+{
+  "id": "topo",
+  "title": "Topological sort",
+  "insert_op": "add_node",
+  "input": { "hint": "an arrow like A-B (A comes before B), or a node like A", "default": "A-B" },
+  "ops": {
+    "add_node": { "arg": "label", "question": null },
+    "add_edge": { "arg": "edge", "question": null },
+    "kahn": {
+      "arg": "none",
+      "question": { "text": "Which node is taken first?", "answer": "value" }
+    },
+    "dfs": { "arg": "none", "question": null },
+    "step": {
+      "arg": "none",
+      "question": { "text": "Which node is added to the order next?", "answer": "value_or_empty" }
+    }
+  },
+  "variants": {
+    "enqueue_too_early": { "claim": "in Kahn's algorithm, a node can join the queue as soon as one arrow into it is removed" },
+    "dfs_discovery_order": { "claim": "DFS gives a topological order if you write nodes down in the order you first reach them" }
+  }
+}
