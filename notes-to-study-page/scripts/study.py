@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""notes-to-study-page command line.
+
+    python3 study.py ingest PHOTO [--root DIR]
+
+ingest copies a JPEG photo of your notes into a new folder under
+~/study-pages/_incoming/ and prints that folder's path. The copy has its
+location data and other metadata removed, while the image data itself is
+kept byte for byte, along with the color profile. Then lesson.py records the
+photo's fingerprint, orientation and date in ingest.json.
+
+Only JPEG is accepted for now (eng review D1). PNG and WebP come later.
+Set STUDY_PAGES_DIR, or pass --root, to keep study pages somewhere other
+than ~/study-pages. Study pages never go inside this repo.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import os
+import sys
+from pathlib import Path
+
+import lesson
+
+NOT_JPEG = "only JPEG photos are supported for now; share or export the photo as JPEG and try again"
+DAMAGED = "this photo looks damaged or incomplete; export it again and retry"
+
+_SOS, _EOI = 0xDA, 0xD9
+_APP0, _APP1, _APP2, _APP14 = 0xE0, 0xE1, 0xE2, 0xEE
+_STANDALONE = {0x01, *range(0xD0, 0xD8)}  # TEM and RST0-RST7 carry no length
+_REPO = Path(__file__).resolve().parents[2]
+
+
+class PhotoError(Exception):
+    """The photo can't be ingested; the message says what to do."""
+
+
+# ------------------------------------------------------------ JPEG cleaning
+
+
+def strip_jpeg(data: bytes) -> tuple[bytes, dict]:
+    """Return (cleaned JPEG, info) for one JPEG file's bytes.
+
+    Kept: every image segment and all image data byte for byte, the JFIF
+    header (APP0), the ICC color profile (APP2 "ICC_PROFILE") and the Adobe
+    color marker (APP14), so the photo looks exactly the same.
+    Removed: Exif and XMP (APP1, which hold GPS location, camera and dates),
+    every other APPn segment, comments, and anything after the end-of-image
+    marker (phones append extra images there, with their own metadata).
+
+    info["orientation"] is the Exif orientation (1-8, default 1) and
+    info["date"] the Exif date taken as YYYY-MM-DD, or None.
+    """
+    if data[:2] != b"\xff\xd8":
+        raise PhotoError(NOT_JPEG)
+    out = bytearray(data[:2])
+    info = {"orientation": 1, "date": None}
+    exif_read = False
+    seen_scan = False
+    i, size = 2, len(data)
+    while True:
+        if i >= size or data[i] != 0xFF:
+            raise PhotoError(DAMAGED)
+        while i < size and data[i] == 0xFF:  # fill bytes before a marker
+            i += 1
+        if i >= size:
+            raise PhotoError(DAMAGED)
+        marker = data[i]
+        i += 1
+        if marker == _EOI:
+            if not seen_scan:
+                raise PhotoError(DAMAGED)
+            out += b"\xff\xd9"
+            return bytes(out), info
+        if marker in _STANDALONE:
+            out += bytes((0xFF, marker))
+            continue
+        if i + 2 > size:
+            raise PhotoError(DAMAGED)
+        length = int.from_bytes(data[i:i + 2], "big")
+        if length < 2 or i + length > size:
+            raise PhotoError(DAMAGED)
+        segment = b"\xff" + bytes((marker,)) + data[i:i + length]
+        payload = data[i + 2:i + length]
+        i += length
+        if marker == _SOS:
+            seen_scan = True
+            out += segment
+            i = _copy_scan(data, i, out)
+        elif _keep(marker, payload):
+            out += segment
+        elif marker == _APP1 and payload.startswith(b"Exif\x00\x00") and not exif_read:
+            info.update(read_exif(payload[6:]))
+            exif_read = True
+
+
+def _copy_scan(data: bytes, i: int, out: bytearray) -> int:
+    """Copy entropy-coded image data up to the next real marker; return its index.
+
+    Inside image data, 0xFF is always followed by 0x00 (a stuffed byte) or a
+    restart marker, so the first 0xFF followed by anything else starts a marker.
+    """
+    size = len(data)
+    start = i
+    while True:
+        j = data.find(b"\xff", i)
+        if j == -1 or j + 1 >= size:
+            raise PhotoError(DAMAGED)
+        following = data[j + 1]
+        if following == 0x00 or 0xD0 <= following <= 0xD7:
+            i = j + 2
+            continue
+        out += data[start:j]
+        return j
+
+
+def _keep(marker: int, payload: bytes) -> bool:
+    if marker == _APP0:
+        return True
+    if marker == _APP2:
+        return payload.startswith(b"ICC_PROFILE\x00")
+    if marker == _APP14:
+        return payload.startswith(b"Adobe")
+    if 0xE0 <= marker <= 0xEF or marker == 0xFE:  # other APPn, COM
+        return False
+    return True
+
+
+def read_exif(tiff: bytes) -> dict:
+    """Read orientation and date taken from an Exif TIFF block.
+
+    Broken or unusual Exif never blocks ingest: whatever can't be read is
+    simply left out, since the block is removed either way.
+    """
+    found: dict = {}
+    try:
+        if tiff[:2] == b"II":
+            order = "little"
+        elif tiff[:2] == b"MM":
+            order = "big"
+        else:
+            return found
+
+        def number(offset: int, width: int) -> int:
+            if offset < 0 or offset + width > len(tiff):
+                raise ValueError("offset outside the Exif block")
+            return int.from_bytes(tiff[offset:offset + width], order)
+
+        def entries(offset: int) -> dict:
+            count = number(offset, 2)
+            table = {}
+            for k in range(count):
+                entry = offset + 2 + 12 * k
+                table[number(entry, 2)] = (number(entry + 2, 2), number(entry + 4, 4), entry + 8)
+            return table
+
+        def text(entry: tuple) -> str:
+            kind, count, value_at = entry
+            if kind != 2 or count < 1:
+                raise ValueError("not ASCII")
+            start = value_at if count <= 4 else number(value_at, 4)
+            if start + count > len(tiff):
+                raise ValueError("text outside the Exif block")
+            return tiff[start:start + count].split(b"\x00", 1)[0].decode("ascii")
+
+        if number(2, 2) != 42:
+            return found
+        ifd0 = entries(number(4, 4))
+        if 0x0112 in ifd0 and ifd0[0x0112][0] == 3:
+            orientation = number(ifd0[0x0112][2], 2)
+            if 1 <= orientation <= 8:
+                found["orientation"] = orientation
+        stamp = None
+        if 0x8769 in ifd0:
+            exif_ifd = entries(number(ifd0[0x8769][2], 4))
+            if 0x9003 in exif_ifd:
+                stamp = text(exif_ifd[0x9003])
+        if stamp is None and 0x0132 in ifd0:
+            stamp = text(ifd0[0x0132])
+        if stamp:
+            found["date"] = _dt.datetime.strptime(stamp.strip(), "%Y:%m:%d %H:%M:%S").date().isoformat()
+    except (ValueError, UnicodeDecodeError):
+        pass
+    return found
+
+
+# ------------------------------------------------------------------ ingest
+
+
+def default_root() -> Path:
+    return Path(os.environ.get("STUDY_PAGES_DIR", "~/study-pages")).expanduser()
+
+
+def ingest(photo: Path, root: Path) -> Path:
+    """Clean the photo into a new folder under root/_incoming/; return the folder."""
+    root = root.expanduser().resolve()
+    if (_REPO / ".git").exists() and root.is_relative_to(_REPO):
+        raise PhotoError(f"study pages must live outside this repo (got {root}); they hold your private notes")
+    try:
+        data = photo.read_bytes()
+    except OSError as exc:
+        raise PhotoError(f"can't read {photo}: {exc.strerror}") from None
+    clean, info = strip_jpeg(data)
+
+    incoming = root / "_incoming"
+    incoming.mkdir(parents=True, exist_ok=True)
+    stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    for attempt in range(100):
+        folder = incoming / (stamp if attempt == 0 else f"{stamp}-{attempt + 1}")
+        try:
+            folder.mkdir()
+            break
+        except FileExistsError:
+            continue
+    else:
+        raise PhotoError(f"too many ingests in one second under {incoming}")
+
+    (folder / "photo.jpg").write_bytes(clean)
+    lesson.write_ingest_record(
+        folder,
+        "photo.jpg",
+        orientation=info["orientation"],
+        date=info["date"] or _dt.date.today().isoformat(),
+    )
+    return folder
+
+
+# --------------------------------------------------------------------- CLI
+
+
+def main(argv: list | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="study.py", description="Turn photos of your notes into study pages.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    ingest_cmd = commands.add_parser("ingest", help="copy a JPEG photo into a new lesson folder, without its metadata")
+    ingest_cmd.add_argument("photo", type=Path)
+    ingest_cmd.add_argument("--root", type=Path, default=None, help="study pages folder (default: ~/study-pages)")
+    args = parser.parse_args(argv)
+
+    try:
+        folder = ingest(args.photo, args.root or default_root())
+    except (PhotoError, lesson.LessonError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(folder)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
