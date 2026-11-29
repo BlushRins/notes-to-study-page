@@ -117,13 +117,13 @@
   .arrow.path { fill: var(--pen); }
   .arrow.done { opacity: .5; }
   .edge-label { font: 700 12px system-ui, sans-serif; fill: var(--ink); stroke: #fff; stroke-width: 4px; paint-order: stroke; text-anchor: middle; dominant-baseline: central; }
-  .node circle { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+  .node ellipse { fill: #fff; stroke: var(--ink); stroke-width: 2; }
   .node text { font: 600 14px system-ui, sans-serif; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
-  .node.visited circle { fill: #dbe7f6; }
+  .node.visited ellipse { fill: #dbe7f6; }
   .node .note { font: 600 11px system-ui, sans-serif; fill: var(--muted); }
-  .node.path circle { stroke: var(--pen); stroke-width: 3; }
-  .node.frontier circle { stroke-dasharray: 4 3; }
-  .node.current circle { fill: var(--lit); stroke-width: 3.5; }
+  .node.path ellipse { stroke: var(--pen); stroke-width: 3; }
+  .node.frontier ellipse { stroke-dasharray: 4 3; }
+  .node.current ellipse { fill: var(--lit); stroke-width: 3.5; }
   .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 0; font-size: 13px; color: var(--muted); }
   .key::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 50%; border: 2px solid var(--ink); vertical-align: -2px; background: #fff; }
   .key.current::before { background: var(--lit); }

@@ -284,6 +284,8 @@ function nodeLink(view, compact = false) {
     const legend = view.legend ?? DEFAULT_LEGEND;
     const meaning = Object.fromEntries(legend);
     const joiner = view.directed ? '→' : '-';
+    // Nodes are circles that widen into ellipses for long labels like "jacket" or "-150".
+    const halfWidth = Object.fromEntries(view.nodes.map((n) => [n.id, Math.max(radius, String(n.label).length * 4.4 + 6)]));
     const marked = [
       ...view.nodes.filter((n) => n.mark).map((n) => `${n.label} ${n.mark}`),
       ...view.edges.filter((e) => e.mark).map((e) => `${e.from}${joiner}${e.to}: ${meaning[`edge-${e.mark}`] ?? e.mark}`),
@@ -299,10 +301,11 @@ function nodeLink(view, compact = false) {
       const [x2, y2] = at[edge.to];
       const kind = edge.mark ? ` ${edge.mark}` : '';
       if (view.directed) {
-        // Stop the line at the target's circle and put an arrowhead there.
+        // Stop the line at the target's outline and put an arrowhead there.
         const length = Math.hypot(x2 - x1, y2 - y1) || 1;
         const [ux, uy] = [(x2 - x1) / length, (y2 - y1) / length];
-        const [tipX, tipY] = [x2 - ux * radius, y2 - uy * radius];
+        const reach = 1 / Math.hypot(ux / halfWidth[edge.to], uy / radius);
+        const [tipX, tipY] = [x2 - ux * reach, y2 - uy * reach];
         const [baseX, baseY] = [tipX - ux * 9, tipY - uy * 9];
         const corners = [[tipX, tipY], [baseX - uy * 5, baseY + ux * 5], [baseX + uy * 5, baseY - ux * 5]];
         picture.append(
@@ -322,7 +325,7 @@ function nodeLink(view, compact = false) {
     for (const node of view.nodes) {
       const [cx, cy] = at[node.id];
       const group = svg('g', { class: `node ${node.mark ?? ''}`.trim() },
-        svg('circle', { cx, cy, r: radius }),
+        svg('ellipse', { cx, cy, rx: round1(halfWidth[node.id]), ry: radius }),
         svg('text', { x: cx, y: cy }, node.label),
       );
       // A small note under the node, such as an AVL balance factor.
