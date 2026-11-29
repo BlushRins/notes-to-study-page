@@ -1,0 +1,172 @@
+{
+  "meta": {
+    "topic": "heaps",
+    "page": 1,
+    "widget": "heap"
+  },
+  "lines": [
+    {
+      "n": 1,
+      "text": "Min-heap: parent smaller than children",
+      "box": {
+        "x": 0.1111,
+        "y": 0.1382,
+        "w": 0.8556,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 2,
+      "text": "insert 7, 3, 9, 1",
+      "box": {
+        "x": 0.1111,
+        "y": 0.2473,
+        "w": 0.4167,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 3,
+      "text": "new value at the end, then sift up",
+      "box": {
+        "x": 0.1111,
+        "y": 0.3564,
+        "w": 0.8233,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 4,
+      "text": "extract: take root, last value to top",
+      "box": {
+        "x": 0.1111,
+        "y": 0.4655,
+        "w": 0.8556,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 5,
+      "text": "sift down: swap with either child",
+      "box": {
+        "x": 0.1111,
+        "y": 0.5745,
+        "w": 0.7989,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 6,
+      "text": "children of i are at 2i+1 and 2i+2",
+      "box": {
+        "x": 0.1111,
+        "y": 0.6836,
+        "w": 0.8233,
+        "h": 0.0582
+      }
+    }
+  ],
+  "added": [
+    {
+      "after_line": 1,
+      "text": "So the smallest value is always at the root."
+    },
+    {
+      "after_line": 6,
+      "text": "The parent of i is at (i - 1) / 2, rounded down."
+    }
+  ],
+  "corrections": [
+    {
+      "line": 5,
+      "reading": "when sifting down you can swap with either child",
+      "issue": "Swapping with the bigger child puts it above the smaller one, which breaks the heap rule.",
+      "correct": "Swap with the smaller child (in a max-heap, the bigger one), and only if it's smaller than the value moving down.",
+      "variant": "swap_with_wrong_child",
+      "ops": [
+        {
+          "op": "insert",
+          "arg": 1,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 3,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 4,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 9,
+          "line": 2
+        },
+        {
+          "op": "extract",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 5
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "ops": [
+        {
+          "op": "insert",
+          "arg": 7,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 3,
+          "line": 2
+        },
+        {
+          "op": "step",
+          "line": 3
+        },
+        {
+          "op": "insert",
+          "arg": 9,
+          "line": 2
+        },
+        {
+          "op": "step",
+          "line": 3
+        },
+        {
+          "op": "insert",
+          "arg": 1,
+          "line": 2
+        },
+        {
+          "op": "step",
+          "line": 3
+        },
+        {
+          "op": "step",
+          "line": 3
+        },
+        {
+          "op": "extract",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        }
+      ]
+    }
+  ]
+}

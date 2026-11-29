@@ -1,0 +1,153 @@
+{
+  "meta": {
+    "topic": "avl-trees",
+    "page": 1,
+    "widget": "avl"
+  },
+  "lines": [
+    {
+      "n": 1,
+      "text": "AVL: balance = height(L) - height(R)",
+      "box": {
+        "x": 0.1111,
+        "y": 0.1382,
+        "w": 0.8556,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 2,
+      "text": "must stay -1, 0 or +1",
+      "box": {
+        "x": 0.1111,
+        "y": 0.2473,
+        "w": 0.5122,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 3,
+      "text": "insert 30, 20, 10: LL case",
+      "box": {
+        "x": 0.1111,
+        "y": 0.3564,
+        "w": 0.6322,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 4,
+      "text": "LL case: rotate right at 30",
+      "box": {
+        "x": 0.1111,
+        "y": 0.4655,
+        "w": 0.6556,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 5,
+      "text": "insert 30, 10, 20: LR case",
+      "box": {
+        "x": 0.1111,
+        "y": 0.5745,
+        "w": 0.6322,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 6,
+      "text": "LR: one right rotation at 30",
+      "box": {
+        "x": 0.1111,
+        "y": 0.6836,
+        "w": 0.68,
+        "h": 0.0582
+      }
+    }
+  ],
+  "added": [
+    {
+      "after_line": 4,
+      "text": "20 becomes the root, with 10 on its left and 30 on its right."
+    }
+  ],
+  "corrections": [
+    {
+      "line": 6,
+      "reading": "the LR case is fixed with one right rotation at 30",
+      "issue": "One rotation just flips the zigzag the other way, so the tree is still unbalanced.",
+      "correct": "LR needs two rotations: left at 10 first, then right at 30.",
+      "variant": "single_rotation_for_zigzag",
+      "ops": [
+        {
+          "op": "insert",
+          "arg": 30,
+          "line": 5
+        },
+        {
+          "op": "insert",
+          "arg": 10,
+          "line": 5
+        },
+        {
+          "op": "insert",
+          "arg": 20,
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 6
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "ops": [
+        {
+          "op": "insert",
+          "arg": 30,
+          "line": 3
+        },
+        {
+          "op": "insert",
+          "arg": 20,
+          "line": 3
+        },
+        {
+          "op": "insert",
+          "arg": 10,
+          "line": 3
+        },
+        {
+          "op": "step",
+          "line": 4
+        }
+      ]
+    },
+    {
+      "ops": [
+        {
+          "op": "insert",
+          "arg": 30,
+          "line": 5
+        },
+        {
+          "op": "insert",
+          "arg": 10,
+          "line": 5
+        },
+        {
+          "op": "insert",
+          "arg": 20,
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        }
+      ]
+    }
+  ]
+}
