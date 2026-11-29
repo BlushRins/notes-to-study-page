@@ -105,6 +105,10 @@ Cover the whole line with a little margin, without reaching far into the
 lines above and below. Tapping a line lights up its box on the photo, so a
 box on the wrong line confuses the student.
 
+Measure as fractions of the image you see, such as "starts a tenth of the
+way across", not in pixels: you may be shown a smaller copy than the file
+itself, so pixel counts from the file's real size won't match what you see.
+
 If `photo.orientation` isn't 1, measure on `photo.jpg` as you see it, then
 convert each box with the table in `references/lesson-format.md`, doing the
 arithmetic with Python.
