@@ -254,7 +254,7 @@ package.json  README.md  LICENSE
 **First slice (M1 to M5), minimum features only:** photo plus transcript with linked lines, the added layer, the correction card with the Yes/No/misread paths, one widget with ops, step-through and line highlights, and one variant with mistake-run.
 **Later:** predict mode, quiz mode, print strips, dark mode, tap-to-insert, the index, CI and releases.
 
-- **M1.** Do the assignment. Pick the slice topic: the photo with the clearest example.
+- **M1.** Build first, photos later (your call, 2026-11-29): stack is the reference widget for the public example and the tests, and widgets for your own topics are added once you name them. Photos are needed only at M5, the real-handwriting check.
 - **M2.** Write `docs/lesson-format.md`, `scripts/lesson.py` and `study.py ingest` (JPEG only, per eng review D1) with their `unittest` cases. Then hand-write the lesson file for the slice photo, with no AI yet.
 - **M3.** Build the slice widget: module + manifest + 1 variant + `node:test`, including underflow. Build `lib/core.js` with `correctionMode` + tests.
 - **M4.** Build `template/study-page.html` and `study.py build` (with the escaping test). Build your hand-written lesson, open it, and study from it once. Add the Playwright click-through test (D7) and run it locally.
@@ -277,7 +277,7 @@ package.json  README.md  LICENSE
 1. Photograph 3 pages of your current data-structures notes, one per topic you're studying now, in good light with the page flat. Make sure at least 1 page has something you suspect is wrong. Save them to `~/study-pages/inbox/`, not the repo, because they're private.
 2. Write the date of your next quiz or exam at the top of `~/study-pages/inbox/README.txt`. That's the deadline for M4, when you study from your first page.
 
-Those 3 photos decide which 3 widgets get built, and M1 picks the slice topic from them.
+Those 3 photos decide which 3 widgets get built. **Update 2026-11-29:** you chose to finish the build before sending photos, so the build starts with a stack reference widget, and the photos and quiz date are needed at M5 instead.
 
 ## What I noticed about how you think
 
