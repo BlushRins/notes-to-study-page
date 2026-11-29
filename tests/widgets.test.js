@@ -20,6 +20,10 @@ for (const file of readdirSync(widgetsDir).filter((f) => f.endsWith('.json'))) {
 
     assert.equal(path.basename(file, '.json'), manifest.id, 'file name must equal the widget id');
     assert.equal(widget.id, manifest.id);
+    for (const fn of ['initial', 'apply', 'view']) {
+      assert.equal(typeof widget[fn], 'function', `widget must export ${fn}()`);
+    }
+    assert.ok(['column', 'row'].includes(widget.view(widget.initial()).layout), 'view layout');
     assert.deepEqual([...widget.ops].sort(), Object.keys(manifest.ops).sort(), 'ops must match');
     assert.deepEqual([...widget.variants].sort(), Object.keys(manifest.variants).sort(), 'variants must match');
     assert.ok(Object.hasOwn(manifest.ops, manifest.insert_op), 'insert_op must be one of the ops');
@@ -92,6 +96,11 @@ test('stack variants still underflow on an empty stack', () => {
       assert.equal(runOps(stack, [{ op }], variant)[0].error, 'underflow', `${variant} ${op}`);
     }
   }
+});
+
+test('stack: view lists cells top first', () => {
+  assert.deepEqual(stack.view({ items: [3, 7, 9] }), { layout: 'column', cells: ['9', '7', '3'], topLabel: 'top' });
+  assert.deepEqual(stack.view(stack.initial()).cells, []);
 });
 
 test('stack: apply never changes the state it was given', () => {

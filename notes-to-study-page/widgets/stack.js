@@ -39,6 +39,14 @@ export function apply(state, op, arg, variant = null) {
   }
 }
 
+/**
+ * What the page draws for a state: a column of cells, top of the stack first.
+ * Pure data, so the page's one generic renderer can draw any widget.
+ */
+export function view(state) {
+  return { layout: 'column', cells: [...state.items].reverse().map(String), topLabel: 'top' };
+}
+
 function underflow(state) {
   return { state, result: undefined, error: 'underflow' };
 }
