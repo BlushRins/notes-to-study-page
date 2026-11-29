@@ -974,4 +974,11 @@ State: approved
 Actual answer: A) Click-through test (recommended), D7, 2026-11-29
 Accepted scope: `tests/e2e/page.spec.js` (Playwright, dev dependency): build `examples/`, open as file://, assert no console errors, notes text present, Push changes the stack, Yes reveals the correction; run locally from M4, in CI from M8.
 History: none
+Section 3 dispositions: #1 accepted (D7, Playwright click-through test); #2 moved to Final planning decisions as a TODO candidate. Test Plan Artifact: `~/.gstack/projects/idea/jwade21212-notes-to-study-page-design-eng-review-test-plan-20261129-200321.md`.
+
+### Section 4: Performance findings
+1. [INFORMATIONAL] (confidence: 7/10) `docs/designs/notes-to-study-page.md:43` "self-contained HTML file, with photo, styles, widget code and font embedded": a 3-5 MB phone JPEG becomes about 4-7 MB of base64 per page [estimated, unmeasured]. Fine offline. `study.py index` links to pages and never embeds photos, or a 50-page library index would be hundreds of MB [estimated]. Necessary detail of the approved index; no question.
+2. [INFORMATIONAL] (confidence: 5/10) Medium confidence, verify this is actually an issue: Claude reads large photos at reduced resolution, so very small handwriting may lose detail and box accuracy. The approved M5 fidelity and box gates measure this on the slice photo; no question.
+
+Section 4 dispositions: #1 accepted by exact prior approval (index groups and links pages, `:116`); #2 covered by the approved M5 gates.
 <!-- gstack:plan-eng-review:end -->
