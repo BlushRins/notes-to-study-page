@@ -47,6 +47,7 @@ _WIDGET_RE = re.compile(r"[a-z0-9_-]{1,40}")
 _INT_TEXT_RE = re.compile(r"-?[0-9]+")
 _LABEL_RE = re.compile(r"[A-Za-z0-9]{1,8}")
 _EDGE_RE = re.compile(r"[A-Za-z0-9]{1,8}-[A-Za-z0-9]{1,8}")
+_WEIGHTED_EDGE_RE = re.compile(r"[A-Za-z0-9]{1,8}-[A-Za-z0-9]{1,8}:-?[0-9]{1,3}")
 WIDGETS_DIR = Path(__file__).resolve().parents[1] / "widgets"
 _SHA_RE = re.compile(r"[0-9a-f]{64}")
 _PHOTO_FILE_RE = re.compile(r"photo\.jpg")
@@ -432,6 +433,10 @@ def _check_op(op: dict, manifest: dict, field: str) -> None:
         raise LessonError(4, f"{field}.arg", f"{op['op']} needs a node name like A (letters or digits, up to 8)")
     if spec["arg"] == "edge" and not (isinstance(op.get("arg"), str) and _EDGE_RE.fullmatch(op["arg"])):
         raise LessonError(4, f"{field}.arg", f"{op['op']} needs an edge like A-B")
+    if spec["arg"] == "weighted_edge" and not (
+        isinstance(op.get("arg"), str) and _WEIGHTED_EDGE_RE.fullmatch(op["arg"])
+    ):
+        raise LessonError(4, f"{field}.arg", f"{op['op']} needs an edge with a weight like A-B:4 (a whole number, up to 3 digits)")
     if "choices" in spec and op.get("arg") not in spec["choices"]:
         raise LessonError(4, f"{field}.arg", f"{op['op']} must be one of: {', '.join(spec['choices'])}")
 

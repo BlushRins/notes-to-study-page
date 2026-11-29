@@ -311,6 +311,39 @@ class GraphLessons(LessonTestCase):
         self.assertRule(4, "lines[1].values[0]", data)
 
 
+WEIGHTED = {
+    "meta": {"topic": "shortest-paths", "page": 1, "widget": "weighted"},
+    "lines": [
+        {"n": 1, "text": "A-B 4, A-C 1, C-B 2", "box": BOX},
+        {"n": 2, "text": "Dijkstra from A", "box": BOX, "values": [[14, 15]]},
+    ],
+    "scenes": [{"ops": [
+        {"op": "add_edge", "arg": "A-B:4", "line": 1},
+        {"op": "add_edge", "arg": "A-C:1", "line": 1},
+        {"op": "add_edge", "arg": "C-B:-2", "line": 1},
+        {"op": "dijkstra", "arg": "A", "line": 2},
+        {"op": "step", "line": 2},
+    ]}],
+}
+
+
+class WeightedLessons(LessonTestCase):
+    """Rule 4 for edges that carry a weight, like A-B:4."""
+
+    def test_weighted_lesson_passes(self):
+        self.write_lesson(WEIGHTED)
+        lesson.check_lesson(self.folder)
+
+    def test_weighted_edge_needs_a_whole_number_weight(self):
+        for arg in ("A-B", "A-B:", "A-B:4.5", "A-B:1000", "A-B 4", "A-B=4", 4):
+            with self.subTest(arg=arg):
+                self.fresh_folder()
+                data = copy.deepcopy(WEIGHTED)
+                data["scenes"][0]["ops"][0]["arg"] = arg
+                error = self.assertRule(4, "scenes[0].ops[0].arg", data)
+                self.assertIn("A-B:4", str(error))
+
+
 class HeapLessons(LessonTestCase):
     """Rule 4: an op with a fixed list of choices only accepts those."""
 
