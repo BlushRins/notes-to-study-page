@@ -42,14 +42,28 @@ function el(tag, attrs = {}, ...children) {
 }
 
 function describe(step) {
-  return step.arg === undefined ? `${step.op}()` : `${step.op}(${step.arg})`;
+  if (step.op === 'step') return 'next visit';
+  const name = step.op.replaceAll('_', ' ');
+  return step.arg === undefined ? `${name}()` : `${name}(${step.arg})`;
 }
 
 function outcomeText(step) {
-  if (step.error) return `${step.error} (nothing to ${step.op})`;
-  if (step.result !== undefined) return `returned ${step.result}`;
-  return '';
+  if (step.error === 'underflow') return `underflow (nothing to ${step.op})`;
+  if (step.error) return step.error;
+  if (typeof step.result === 'number') return `returned ${step.result}`;
+  return step.result ?? '';
 }
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svg(tag, attrs = {}, ...children) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  for (const child of children) node.append(typeof child === 'string' ? document.createTextNode(child) : child);
+  return node;
+}
+
+const opLabel = (op) => op.replaceAll('_', ' ');
 
 // Free play lights up the first line where your notes use the same op.
 function lineForEachOp(scenes) {
@@ -228,7 +242,7 @@ function mistakeRun(correction, manifest, widget) {
 }
 
 function drawRun(box, widget, step, differs) {
-  const shape = structure(widget.view(step.state));
+  const shape = structure(widget.view(step.state), { compact: true });
   shape.classList.toggle('differs', differs);
   const outcome = outcomeText(step);
   box.replaceChildren(shape, el('p', { class: step.error ? 'outcome error' : 'outcome' }, outcome));
@@ -236,7 +250,8 @@ function drawRun(box, widget, step, differs) {
 
 // ----------------------------------------------------------------- widget
 
-function structure(view) {
+function structure(view, { compact = false } = {}) {
+  if (view.layout === 'nodes') return nodeLink(view, compact);
   const box = el('div', { class: `structure ${view.layout}`, role: 'img' });
   if (view.cells.length === 0) {
     box.append(el('span', { class: 'empty' }, 'empty'));
@@ -246,6 +261,69 @@ function structure(view) {
   view.cells.forEach((cell, i) => box.append(el('div', { class: i === 0 ? 'cell first' : 'cell' }, cell)));
   box.setAttribute('aria-label', `${view.topLabel ?? 'first'}: ${view.cells.join(', ')}`);
   return box;
+}
+
+// Trees and graphs: nodes and edges as an SVG picture, then the widget's
+// panels (visit order, queue or stack, adjacency list, matrix).
+// `compact` draws a smaller picture with bigger nodes, for the side-by-side
+// mistake replay where two pictures share one column.
+function nodeLink(view, compact = false) {
+  const width = compact ? 200 : 360;
+  const height = compact ? 160 : 240;
+  const pad = compact ? 22 : 26;
+  const radius = compact ? 15 : 17;
+  const box = el('div', { class: 'structure nodes' });
+  if (view.nodes.length === 0) {
+    box.append(el('span', { class: 'empty' }, view.summary));
+  } else {
+    const at = Object.fromEntries(view.nodes.map((n) => [n.id, [pad + n.x * (width - 2 * pad), pad + n.y * (height - 2 * pad)]]));
+    const marked = view.nodes.filter((n) => n.mark).map((n) => `${n.label} ${n.mark}`);
+    const picture = svg('svg', {
+      viewBox: `0 0 ${width} ${height}`,
+      role: 'img',
+      'aria-label': [view.summary, ...marked].join('; '),
+    });
+    for (const edge of view.edges) {
+      const [x1, y1] = at[edge.from];
+      const [x2, y2] = at[edge.to];
+      picture.append(svg('line', { class: 'edge', x1, y1, x2, y2 }));
+    }
+    for (const node of view.nodes) {
+      const [cx, cy] = at[node.id];
+      picture.append(svg('g', { class: `node ${node.mark ?? ''}`.trim() },
+        svg('circle', { cx, cy, r: radius }),
+        svg('text', { x: cx, y: cy }, node.label),
+      ));
+    }
+    box.append(picture);
+    if (!compact) box.append(el('p', { class: 'legend', 'aria-hidden': 'true' },
+      el('span', { class: 'key current' }, 'now'),
+      el('span', { class: 'key visited' }, 'visited'),
+      el('span', { class: 'key frontier' }, 'waiting'),
+      el('span', { class: 'key path' }, 'path'),
+    ));
+  }
+  for (const panel of view.panels ?? []) box.append(panelBlock(panel));
+  return box;
+}
+
+function panelBlock(panel) {
+  const block = el('div', { class: 'panel-block' }, el('h4', {}, panel.title));
+  if (panel.kind === 'chips') {
+    const items = panel.items.length > 0 ? panel.items.map((item) => el('span', { class: 'chip' }, item)) : [el('span', { class: 'empty' }, 'empty')];
+    block.append(el('div', { class: 'chips' }, ...items));
+  } else if (panel.kind === 'lines') {
+    block.append(el('ul', { class: 'lines-list' }, ...panel.items.map((item) => el('li', {}, item))));
+  } else if (panel.kind === 'table') {
+    block.append(el('table', { class: 'matrix' },
+      el('thead', {}, el('tr', {}, ...panel.header.map((h) => el('th', { scope: 'col' }, h)))),
+      el('tbody', {}, ...panel.rows.map((row) => el('tr', {},
+        el('th', { scope: 'row' }, row[0]),
+        ...row.slice(1).map((cell) => el('td', {}, cell)),
+      ))),
+    ));
+  }
+  return block;
 }
 
 function setUpWidget(data, widget, opLines) {
@@ -298,16 +376,23 @@ function sceneSection(scenes, widget) {
 // Try your own values. Each op lights up the line in your notes that uses it.
 function freePlay(manifest, widget, opLines) {
   let state = widget.initial();
-  const input = el('input', { type: 'number', step: '1', value: '4', 'aria-label': 'Value' });
+  const input = el('input', {
+    type: 'text',
+    value: manifest.input.default,
+    placeholder: manifest.input.hint,
+    'aria-label': `Value: ${manifest.input.hint}`,
+    autocomplete: 'off',
+    spellcheck: 'false',
+  });
   const view = el('div');
   const outcome = el('p', { class: 'outcome', 'aria-live': 'polite' });
   const draw = () => view.replaceChildren(structure(widget.view(state)));
   const run = (op) => {
-    const needsValue = manifest.ops[op].arg === 'int';
-    const arg = needsValue ? Number.parseInt(input.value, 10) : undefined;
-    if (needsValue && !Number.isInteger(arg)) {
+    const kind = manifest.ops[op].arg;
+    const arg = kind === 'none' ? undefined : parseArg(kind, input.value);
+    if (arg === null) {
       outcome.className = 'outcome error';
-      outcome.textContent = `${op} needs a whole number`;
+      outcome.textContent = `${opLabel(op)} needs ${ARG_HELP[kind]}`;
       return;
     }
     const step = widget.apply(state, op, arg);
@@ -317,7 +402,7 @@ function freePlay(manifest, widget, opLines) {
     draw();
     highlightLine(opLines[op] ?? null);
   };
-  const buttons = Object.keys(manifest.ops).map((op) => el('button', { type: 'button', onclick: () => run(op) }, op));
+  const buttons = Object.keys(manifest.ops).map((op) => el('button', { type: 'button', onclick: () => run(op) }, opLabel(op)));
   const reset = el('button', { type: 'button', onclick: () => { state = widget.initial(); outcome.textContent = ''; draw(); } }, 'Reset');
   draw();
   return el('div', { class: 'free-play' },
@@ -326,4 +411,18 @@ function freePlay(manifest, widget, opLines) {
     view,
     outcome,
   );
+}
+
+const ARG_HELP = { int: 'a whole number', label: 'a node name like A', edge: 'an edge like A-B' };
+const ARG_PATTERNS = {
+  int: /^-?[0-9]+$/,
+  label: /^[A-Za-z0-9]{1,8}$/,
+  edge: /^[A-Za-z0-9]{1,8}-[A-Za-z0-9]{1,8}$/,
+};
+
+// Free-play text → an op argument, or null when it doesn't fit the op.
+function parseArg(kind, raw) {
+  const text = raw.trim();
+  if (!ARG_PATTERNS[kind].test(text)) return null;
+  return kind === 'int' ? Number(text) : text;
 }
