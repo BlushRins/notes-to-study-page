@@ -1074,4 +1074,133 @@ State: approved
 Actual answer: A) Add to TODOS (recommended), D9, 2026-11-29
 Accepted scope: TODOS.md P3 item "Consider an all-JavaScript toolchain if the Claude app has Node" (decide after M6). No change to M1-M9 scope.
 History: none
+Approval readiness: PASS. Checked R1 (D3 answer A), R2 (D4 answer A), R3 (D5 answer A), R4 (D6 answer A), R5 (D7 answer A), R6 (D8 answer A), R7 (D9 answer A); scope D1 and D2 answers; carried items cite exact prior approval: Section 1 #4 (`:82` topic is a slug), Section 2 #2-#5 (premise 2 `:37`, D1 JPEG contract, approved card and predict behavior), Section 4 #1 (`:116` index groups pages).
+
+## Review body
+
+### NOT in scope
+- PNG and WebP ingest plus the HEIC message: moved to M8 by D1 so the first page comes sooner.
+- An all-JavaScript toolchain: parked in TODOS.md (D9) until M6 shows whether the Claude app has Node.
+- A repeatable `SKILL.md` re-check: parked in TODOS.md (D8); M5 does it once.
+- Animating the hand-drawn photo itself (Approach C): ruled out for v1 at office hours.
+- Saving Yes/No answers or typed "what I wrote" text: still Open Question 4, deferred.
+- Outside-voice plan review: unavailable this run (Codex model policy); not retried.
+
+### What already exists
+- Nothing in the repo yet: `README.md`, `assets/icon.svg`, the design doc, wireframe and `TODOS.md`.
+- Reused, not rebuilt: Python stdlib (`json`, `hashlib`, `struct`, `html`, `unittest`), Node 26 built-ins (`node:test`), browser import maps with `data:` URLs (probed on Chromium 157 and Firefox 160 as file://).
+- New dependency: Playwright, dev-only, for the D7 click-through test.
+- Not reused: dsviz/Data-Structures-Visualizer (React app; extracting one widget costs more than writing it; unverified).
+
+### Diagrams
+```
+BUILD PIPELINE (after D2-D5)
+photo.jpg ─> study.py ingest ─> _incoming/<ts>/{photo.jpg, ingest.json}
+             (JPEG only; strip Exif/XMP/APP13/COM; keep APP0/ICC/APP14; hash)
+Claude ─> lesson.json (data only)
+study.py build ─> lesson.py: lock line hash on first sight (D4) ─> rules 1-6
+             ─> render static HTML text (html.escape, D5) + JSON data block
+             ─> import map: lib/core.js, lib/page.js, widgets/<w>.js as data: URLs (D3)
+             ─> move to ~/study-pages/<topic>/p<page>/page.html (refuse if exists)
+
+CORRECTION GATE (lib/core.js correctionMode, D6)
+          ┌──────── no answer ────────┐
+          │                           v
+   card shown ──Yes──> widget+variant+ops valid? ──yes──> animate (mistake-run)
+          │                    │no
+          │                    └─> unverified_steps? ──yes──> steps (labeled unverified)
+          │                                          └─no──> text
+          ├──Right words, wrong meaning──> text (no animation)
+          └──No──> misread (type what you wrote; page only)
+```
+Files needing inline diagrams when built: `scripts/lesson.py` (rule order and the D4 lock), `lib/core.js` (`correctionMode` branches).
+
+### Failure modes
+| Path | Realistic failure | Test / handling | User sees |
+|---|---|---|---|
+| ingest | photo is HEIC/PNG or truncated | unittest; clear rejection message | clear error |
+| ingest | GPS hidden in an XMP block survives stripping | unittest fixture with Exif and XMP GPS; CI GPS check | nothing (privacy); caught by tests |
+| lesson.py | AI writes topic `../../x` | rule 1 slug check + unittest | clear error |
+| lesson.py | repair rewrites a line | D4 lock + unittest | clear error |
+| build | target folder already exists | refuse + unittest | clear error |
+| page | import map unsupported (old iOS) | D5 static text; M6 manual | notes readable, widget missing |
+| page | `lib/page.js` wiring broken | D7 Playwright test | caught in CI |
+| Claude | misreads handwriting | M5 gates; "not what I wrote" control | visible, fixable in page |
+Critical gaps (no test, no handling, silent): 0.
+
+### Worktree parallelization strategy
+| Step | Modules touched | Depends on |
+|---|---|---|
+| M2 ingest + validation | scripts/ | — |
+| M3 widget + gate logic | widgets/, lib/ (core) | — |
+| M4 page build + template + e2e | scripts/, template/, lib/ (page), tests/e2e/ | M2, M3 |
+| M5 SKILL.md | <skill-name>/SKILL.md | M4 |
+Parallel lanes: Lane A: M2 (scripts/). Lane B: M3 (widgets/, lib/). Execution order: launch A + B, merge both, then M4, then M5. Conflict flags: M4 touches scripts/ and lib/, so it waits for both lanes.
+
+## Implementation Tasks
+Synthesized from this review's findings. Each task derives from a specific finding above. Run with Claude Code or Codex; checkbox as you ship.
+
+- [ ] **T1 (P1, human: ~1 day / CC: ~30min)**: scripts: build `lesson.py` and `study.py ingest` (JPEG only)
+  - Surfaced by: Scope D1/D2; Section 1 #2 (D4) and #4; Section 2 #3 and #4
+  - Files: scripts/lesson.py, scripts/study.py, tests/ (unittest), tests/fixtures/
+  - Verify: `python3 -m unittest` covers non-JPEG, truncated JPEG, Exif+XMP GPS stripped with ICC/APP0/APP14 kept, topic slug and page int, line lock on first sight, a repair that edits a line
+- [ ] **T2 (P1, human: ~1 day / CC: ~30min)**: lib + widgets: `lib/core.js` and the slice widget
+  - Surfaced by: Section 1 #1 (D3); Section 2 #1 (D6) and #5
+  - Files: lib/core.js, widgets/<topic>.js, widgets/<topic>.json, tests/
+  - Verify: `node --test` covers every correctionMode branch incl. "right words, wrong meaning", photoTransform 1-8, predict answer types incl. "empty", every op and variant, underflow, manifest = exports
+- [ ] **T3 (P1, human: ~1 day / CC: ~30min)**: build: static HTML text + import map page assembly
+  - Surfaced by: Section 1 #1 (D3) and #3 (D5)
+  - Files: scripts/study.py, template/study-page.html, lib/page.js
+  - Verify: escaping test with `<`, `&`, `</script>` passes with and without scripts
+- [ ] **T4 (P1, human: ~3h / CC: ~20min)**: tests: Playwright click-through of the built example page
+  - Surfaced by: Section 3 #1 (D7)
+  - Files: tests/e2e/page.spec.js, package.json
+  - Verify: `npx playwright test` opens the page as file://, no console errors, Push and Yes work
+- [ ] **T5 (P2, human: ~1h / CC: ~5min)**: page: third answer button on the correction card
+  - Surfaced by: Section 2 #1 (D6)
+  - Files: lib/page.js, template/study-page.html
+  - Verify: Playwright step clicks "Right words, wrong meaning" and sees text with no animation
+- [ ] **T6 (P2, human: ~1h / CC: ~10min)**: M6 checks: iPhone Safari import maps and Node in the Claude app sandbox
+  - Surfaced by: Section 1 #1 (D3) and #5; TODO D9
+  - Files: README.md
+  - Verify: manual: open a built page on the phone; run `node --version` in the app sandbox; record both
+- [ ] **T7 (P2, human: ~2h / CC: ~10min)**: M8: release workflow builds the skill zip; index links pages only
+  - Surfaced by: Scope finding 2; Section 4 #1
+  - Files: .github/workflows/test.yml, scripts/study.py
+  - Verify: a tagged release has the zip attached; index.html contains no embedded image data
+
+### Unresolved decisions
+None.
+
+### Completion summary
+- Step 0: Scope Challenge: scope reduced per recommendation
+- Reality rows: 7/7 applicable rows emitted (`PLAN_REALITY: phase=eng rows=7/7 missing=none unverified=5 verdict=complete`), 5 unverified premises
+- Architecture Review: 5 issues found
+- Code Quality Review: 5 issues found
+- Test Review: diagram produced, 4 gaps identified
+- Performance Review: 2 issues found
+- NOT in scope: written
+- What already exists: written
+- TODOS.md updates: 2 items proposed to user (both added)
+- Failure modes: 0 critical gaps flagged
+- Unresolved decisions: 0 in this review
+- Outside voice: codex, unavailable (custom endpoint model not the plan-review tier; no call made; native background fallback not available in this host)
+- Parallelization: 2 lanes, 2 parallel / 2 sequential
+- Lake Score: 2/5 (D4 and D7 picked 10/10 options; D3, D5 and D6 picked the highest option offered, scored 9/10)
 <!-- gstack:plan-eng-review:end -->
+
+## GSTACK REVIEW REPORT
+
+| Review | Trigger | Why | Runs | Status | Findings |
+|--------|---------|-----|------|--------|----------|
+| CEO Review | `/plan-ceo-review` | Scope & strategy | 0 | — | — |
+| Outside Review | codex, `/plan-eng-review` outside voice | Independent 2nd opinion | 1 | unavailable | model policy refused custom endpoint model; no call made |
+| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 1 | ISSUES OPEN | 16 issues, 0 critical gaps |
+| Design Review | `/plan-design-review` | UI/UX gaps | 0 | — | — |
+| DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | — |
+
+- **OUTSIDE COVERAGE:** codex, plan-review phase, unavailable (custom endpoint model `gpt-6.1-terra` is not the plan-review tier; no call made; native fallback not run). Fix: `gstack-config set plan_review_tier host` or `gstack-config set model_frontier_openai <model-id>`.
+- **CROSS-MODEL:** not applicable; no completed external review.
+- **VERDICT:** no review CLEAR yet. Eng Review is ISSUES OPEN: all 16 findings have dispositions (9 answered decisions D1-D9, the rest carried as tasks), eng review required.
+
+NO UNRESOLVED DECISIONS
