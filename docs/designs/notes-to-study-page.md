@@ -98,7 +98,7 @@ photo ──> study.py ingest ──> Claude (follows SKILL.md) ──> lesson.j
 - `scenes[]`: an op list (`push 3`, `pop`), each op tagged with the note line it lights up.
 
 **Build rules.** `study.py build` rejects the lesson, with an error naming the field, when any of these fail:
-1. **Shape:** the lesson matches the shape in `docs/lesson-format.md`. Validation lives in code (`scripts/lesson.py`, stdlib only). The doc describes it, and the unit tests are the source of truth.
+1. **Shape:** the lesson matches the shape in `<skill-name>/references/lesson-format.md`. Validation lives in code (`scripts/lesson.py`, stdlib only). The doc describes it, and the unit tests are the source of truth.
 2. **References:** every `line`, `after_line` and op line number exists in `lines[]`, and every offset is within its line's `text`.
 3. **Ids:** `meta.widget` and every `variant` exist in that widget's manifest.
 4. **Ops and values:**
@@ -185,6 +185,7 @@ Topics without a widget get the generic **unverified step list**. That's tested 
 ```
 <skill-name>/               the skill (this folder is what gets installed)
   SKILL.md
+  references/lesson-format.md  every lesson.json field; inside the skill so Claude can read it when installed
   template/study-page.html  3-panel layout + Tutor's margin styles
   widgets/<topic>.js|.json  module + manifest, one pair per data structure
   lib/core.js               pure logic: correctionMode, photoTransform, predict, step list
@@ -196,7 +197,6 @@ tests/                      node:test for widgets + correctionMode; unittest for
 tests/e2e/page.spec.js      Playwright: open built page as file://, no script errors, Push and Yes work (D7)
 tests/fixtures/             synthetic photos + lessons, one per rejection rule and gate branch
 examples/                   one published sample
-docs/lesson-format.md
 docs/designs/               this doc + wireframe
 .githooks/commit-msg        rejects attribution lines (see Distribution Plan)
 .github/workflows/test.yml
@@ -255,7 +255,7 @@ package.json  README.md  LICENSE
 **Later:** predict mode, quiz mode, print strips, dark mode, tap-to-insert, the index, CI and releases.
 
 - **M1.** Build first, photos later (your call, 2026-11-29): stack is the reference widget for the public example and the tests, and widgets for your own topics are added once you name them. Photos are needed only at M5, the real-handwriting check.
-- **M2.** Write `docs/lesson-format.md`, `scripts/lesson.py` and `study.py ingest` (JPEG only, per eng review D1) with their `unittest` cases. Then hand-write the lesson file for the slice photo, with no AI yet.
+- **M2.** Write `references/lesson-format.md` (inside the skill), `scripts/lesson.py` and `study.py ingest` (JPEG only, per eng review D1) with their `unittest` cases. Then hand-write the lesson file for the slice photo, with no AI yet.
 - **M3.** Build the slice widget: module + manifest + 1 variant + `node:test`, including underflow. Build `lib/core.js` with `correctionMode` + tests.
 - **M4.** Build `template/study-page.html` and `study.py build` (with the escaping test). Build your hand-written lesson, open it, and study from it once. Add the Playwright click-through test (D7) and run it locally.
 - **M5.** Write `SKILL.md`, run it in Claude Code on the slice photo, and diff the result against your hand-written lesson. Two gates:
