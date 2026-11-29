@@ -1,0 +1,263 @@
+"""Build rules 1, 2, 4, 5 and 6 in scripts/lesson.py.
+
+Run from the repo root: python3 -m unittest discover -s tests
+"""
+import copy
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "notes-to-study-page" / "scripts"))
+
+import lesson  # noqa: E402
+from lesson import LessonError  # noqa: E402
+
+BOX = {"x": 0.1, "y": 0.1, "w": 0.8, "h": 0.05}
+
+VALID = {
+    "meta": {"topic": "stacks", "page": 1, "widget": "stack"},
+    "lines": [
+        {"n": 1, "text": "Stack = LIFO", "box": BOX},
+        {"n": 2, "text": "push(x) -> add to top", "box": BOX, "values": []},
+        {"n": 3, "text": "peek() -> remove top + return it", "box": BOX},
+        {"n": 4, "text": "used for: undo, br?ckets", "box": BOX, "unclear": [[16, 24]]},
+        {"n": 5, "text": "push 3, push 7", "box": BOX, "values": [[5, 6], [13, 14]]},
+    ],
+    "added": [{"after_line": 2, "text": "pop() on an empty stack is an error called underflow"}],
+    "corrections": [
+        {
+            "line": 3,
+            "reading": "peek removes the top item and returns it",
+            "issue": "peek doesn't remove anything",
+            "correct": "peek() returns the top item and leaves the stack unchanged",
+            "variant": "peek_removes_top",
+            "ops": [{"op": "push", "arg": 3}, {"op": "peek", "line": 3}],
+        },
+        {
+            "line": 1,
+            "reading": "a stack is last in, first out",
+            "issue": "none, but LIFO is worth spelling out",
+            "correct": "LIFO: the last item pushed is the first popped",
+            "misconception": "no misconception; clarification only",
+        },
+    ],
+    "scenes": [{"ops": [{"op": "push", "arg": 3, "line": 2}, {"op": "pop", "line": 2}]}],
+}
+
+
+class LessonTestCase(unittest.TestCase):
+    def setUp(self):
+        self._tmp = None
+        self.fresh_folder()
+
+    def fresh_folder(self):
+        """Start over with a new lesson folder (used between subtests)."""
+        if self._tmp is not None:
+            self._tmp.cleanup()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self._tmp.name)
+        (self.folder / "photo.jpg").write_bytes(b"\xff\xd8 synthetic photo bytes \xff\xd9")
+        lesson.write_ingest_record(self.folder, "photo.jpg", orientation=6, date="2026-11-28")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write_lesson(self, data):
+        (self.folder / "lesson.json").write_text(json.dumps(data), encoding="utf-8")
+
+    def assertRule(self, rule, field_part, data=None):
+        if data is not None:
+            self.write_lesson(data)
+        with self.assertRaises(LessonError) as caught:
+            lesson.check_lesson(self.folder)
+        self.assertEqual(caught.exception.rule, rule, str(caught.exception))
+        self.assertIn(field_part, caught.exception.field, str(caught.exception))
+        return caught.exception
+
+    def ingest_record(self):
+        return json.loads((self.folder / "ingest.json").read_text(encoding="utf-8"))
+
+
+class ValidLesson(LessonTestCase):
+    def test_valid_lesson_passes_and_is_returned(self):
+        self.write_lesson(VALID)
+        self.assertEqual(lesson.check_lesson(self.folder), VALID)
+
+    def test_lesson_without_widget_needs_no_misconception(self):
+        data = copy.deepcopy(VALID)
+        data["meta"]["widget"] = None
+        data["lines"][4]["values"] = []
+        data["corrections"] = [dict(VALID["corrections"][1])]
+        del data["corrections"][0]["misconception"]
+        self.write_lesson(data)
+        lesson.check_lesson(self.folder)
+
+    def test_ingest_record_has_expected_fields(self):
+        record = self.ingest_record()
+        self.assertEqual(record["photo"]["orientation"], 6)
+        self.assertEqual(record["date"], "2026-11-28")
+        self.assertEqual(record["photo"]["sha256"], lesson.sha256_file(self.folder / "photo.jpg"))
+        self.assertIsNone(record["lines_sha256"])
+
+
+class FrozenLines(LessonTestCase):
+    """Rule 6 and eng review D4: the lock is taken before any other rule."""
+
+    def test_first_check_locks_line_text(self):
+        self.write_lesson(VALID)
+        lesson.check_lesson(self.folder)
+        texts = [line["text"] for line in VALID["lines"]]
+        self.assertEqual(self.ingest_record()["lines_sha256"], lesson.lines_fingerprint(texts))
+
+    def test_failed_first_check_still_locks_lines(self):
+        data = copy.deepcopy(VALID)
+        data["meta"]["topic"] = "Stacks!"
+        self.assertRule(1, "meta.topic", data)
+        self.assertIsNotNone(self.ingest_record()["lines_sha256"])
+
+    def test_repair_that_edits_a_line_is_rejected(self):
+        broken = copy.deepcopy(VALID)
+        broken["meta"]["topic"] = "Stacks!"
+        self.assertRule(1, "meta.topic", broken)
+        repaired = copy.deepcopy(VALID)
+        repaired["lines"][3]["text"] = "used for: undo, brackets"  # "fixed" the unclear word
+        self.assertRule(6, "lines[].text", repaired)
+
+    def test_repair_that_keeps_lines_passes(self):
+        broken = copy.deepcopy(VALID)
+        broken["meta"]["page"] = 0
+        self.assertRule(1, "meta.page", broken)
+        self.write_lesson(VALID)
+        lesson.check_lesson(self.folder)
+
+    def test_no_readable_lines_means_no_lock_yet(self):
+        self.assertRule(1, "lines", {"meta": VALID["meta"], "lines": []})
+        self.assertIsNone(self.ingest_record()["lines_sha256"])
+
+
+class Shape(LessonTestCase):
+    """Rule 1."""
+
+    def mutated(self, change):
+        data = copy.deepcopy(VALID)
+        change(data)
+        return data
+
+    def test_topic_that_could_escape_the_folder_is_rejected(self):
+        for topic in ("../../x", "a/b", "Stacks", "", "x" * 41, 7):
+            with self.subTest(topic=topic):
+                self.fresh_folder()
+                self.assertRule(1, "meta.topic", self.mutated(lambda d: d["meta"].update(topic=topic)))
+
+    def test_page_must_be_a_positive_whole_number(self):
+        for page in (0, -1, True, "1", 1.5):
+            with self.subTest(page=page):
+                self.fresh_folder()
+                self.assertRule(1, "meta.page", self.mutated(lambda d: d["meta"].update(page=page)))
+
+    def test_unknown_fields_are_rejected(self):
+        self.assertRule(1, "(top level)", self.mutated(lambda d: d.update(notes="extra")))
+
+    def test_missing_meta_field_is_named(self):
+        error = self.assertRule(1, "meta", self.mutated(lambda d: d["meta"].pop("widget")))
+        self.assertIn("widget", str(error))
+
+    def test_lines_must_be_numbered_in_order(self):
+        self.assertRule(1, "lines[1].n", self.mutated(lambda d: d["lines"][1].update(n=3)))
+
+    def test_box_must_stay_inside_the_photo(self):
+        self.assertRule(1, "lines[0].box", self.mutated(lambda d: d["lines"][0]["box"].update(x=0.5, w=0.6)))
+        self.fresh_folder()
+        self.assertRule(1, "lines[0].box.y", self.mutated(lambda d: d["lines"][0]["box"].update(y=-0.1)))
+
+    def test_correction_without_variant_needs_misconception_when_widget_exists(self):
+        self.assertRule(1, "corrections[1].misconception", self.mutated(lambda d: d["corrections"][1].pop("misconception")))
+
+    def test_scene_op_needs_a_line(self):
+        self.assertRule(1, "scenes[0].ops[0]", self.mutated(lambda d: d["scenes"][0]["ops"][0].pop("line")))
+
+    def test_invalid_json_is_rule_1(self):
+        (self.folder / "lesson.json").write_text("{not json", encoding="utf-8")
+        self.assertRule(1, "lesson.json")
+
+
+class OpsAndValues(LessonTestCase):
+    """Rule 4's checks that don't need a widget manifest."""
+
+    def test_variant_without_ops_is_rejected(self):
+        data = copy.deepcopy(VALID)
+        data["corrections"][0]["ops"] = []
+        self.assertRule(4, "corrections[0].ops", data)
+
+    def test_values_must_be_empty_without_a_widget(self):
+        data = copy.deepcopy(VALID)
+        data["meta"]["widget"] = None
+        self.assertRule(4, "lines[4].values", data)
+
+
+class References(LessonTestCase):
+    """Rule 2."""
+
+    def test_correction_on_a_missing_line(self):
+        data = copy.deepcopy(VALID)
+        data["corrections"][0]["line"] = 9
+        self.assertRule(2, "corrections[0].line", data)
+
+    def test_added_after_line_zero(self):
+        data = copy.deepcopy(VALID)
+        data["added"][0]["after_line"] = 0
+        self.assertRule(2, "added[0].after_line", data)
+
+    def test_scene_op_on_a_missing_line(self):
+        data = copy.deepcopy(VALID)
+        data["scenes"][0]["ops"][1]["line"] = 6
+        self.assertRule(2, "scenes[0].ops[1].line", data)
+
+    def test_span_past_the_end_of_the_line(self):
+        data = copy.deepcopy(VALID)
+        data["lines"][3]["unclear"] = [[16, 99]]
+        self.assertRule(2, "lines[3].unclear[0]", data)
+
+    def test_empty_span(self):
+        data = copy.deepcopy(VALID)
+        data["lines"][4]["values"] = [[5, 5]]
+        self.assertRule(2, "lines[4].values[0]", data)
+
+
+class Photo(LessonTestCase):
+    """Rule 5."""
+
+    def test_changed_photo_is_rejected(self):
+        self.write_lesson(VALID)
+        (self.folder / "photo.jpg").write_bytes(b"\xff\xd8 edited \xff\xd9")
+        self.assertRule(5, "photo.jpg")
+
+    def test_missing_photo_is_rejected(self):
+        self.write_lesson(VALID)
+        (self.folder / "photo.jpg").unlink()
+        self.assertRule(5, "photo.jpg")
+
+    def test_missing_ingest_record_is_rejected(self):
+        self.write_lesson(VALID)
+        (self.folder / "ingest.json").unlink()
+        self.assertRule(5, "ingest.json")
+
+    def test_hand_edited_ingest_record_is_rejected(self):
+        self.write_lesson(VALID)
+        record = self.ingest_record()
+        record["photo"]["sha256"] = "not-a-fingerprint"
+        (self.folder / "ingest.json").write_text(json.dumps(record), encoding="utf-8")
+        self.assertRule(5, "photo.sha256")
+
+    def test_ingest_record_with_extra_keys_is_rejected(self):
+        self.write_lesson(VALID)
+        record = self.ingest_record()
+        record["topic"] = "stacks"
+        (self.folder / "ingest.json").write_text(json.dumps(record), encoding="utf-8")
+        self.assertRule(5, "(top level)")
+
+
+if __name__ == "__main__":
+    unittest.main()
