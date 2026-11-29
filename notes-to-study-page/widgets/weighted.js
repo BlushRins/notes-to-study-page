@@ -81,7 +81,7 @@ function stepDijkstra(state, variant) {
   }
   if (node === null) {
     const unreached = state.nodes.filter((n) => run.dist[n] === null);
-    return fail(state, unreached.length > 0
+    return ok(state, unreached.length > 0
       ? `finished: ${unreached.join(', ')} can't be reached from ${run.start}`
       : 'finished: every distance is final');
   }
@@ -117,9 +117,9 @@ function stepPrim(state, variant) {
   });
   if (best === null) {
     const outside = state.nodes.filter((n) => !run.inTree.includes(n));
-    if (outside.length === 0) return fail(state, `finished: the tree reaches all ${state.nodes.length} nodes, total weight ${totalWeight(state, run.tree)}`);
+    if (outside.length === 0) return ok(state, `finished: the tree reaches all ${state.nodes.length} nodes, total weight ${totalWeight(state, run.tree)}`);
     if (variant === 'prim_from_last_node') return fail(state, `stuck at ${last}: every edge from ${last} leads back into the tree`);
-    return fail(state, `finished: ${outside.join(', ')} can't be reached`);
+    return ok(state, `finished: ${outside.join(', ')} can't be reached`);
   }
   const edge = state.edges[best];
   const added = run.inTree.includes(edge.a) ? edge.b : edge.a;
@@ -133,9 +133,8 @@ function stepKruskal(state, variant) {
   if (run.tree.length === state.nodes.length - 1 || run.next === run.order.length) {
     const groups = groupsOf(state, run.group);
     const total = totalWeight(state, run.tree);
-    return fail(state, groups.length === 1
-      ? `finished: the tree connects all ${state.nodes.length} nodes, total weight ${total}`
-      : `finished with total weight ${total}, but these groups never got connected: ${groups.join(' | ')}`);
+    if (groups.length === 1) return ok(state, `finished: the tree connects all ${state.nodes.length} nodes, total weight ${total}`);
+    return fail(state, `finished with total weight ${total}, but these groups never got connected: ${groups.join(' | ')}`);
   }
   const index = run.order[run.next];
   const edge = state.edges[index];

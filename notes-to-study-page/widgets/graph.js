@@ -98,7 +98,7 @@ function visit(state, trav, node) {
 }
 
 function finished(state) {
-  return { state, result: undefined, error: 'traversal finished: nothing left to visit' };
+  return { state, result: 'traversal finished: nothing left to visit', error: undefined };
 }
 
 /**

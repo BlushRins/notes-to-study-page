@@ -58,7 +58,7 @@ export function apply(state, op, arg, variant = null) {
     case 'step': {
       const trav = state.trav;
       if (trav === null) return { state, result: undefined, error: 'start a traversal first' };
-      if (trav.shown >= trav.order.length) return { state, result: undefined, error: 'traversal finished' };
+      if (trav.shown >= trav.order.length) return { state, result: 'traversal finished', error: undefined };
       const visited = trav.order[trav.shown];
       return { state: { ...state, trav: { ...trav, shown: trav.shown + 1 } }, result: `visited ${visited}`, error: undefined };
     }

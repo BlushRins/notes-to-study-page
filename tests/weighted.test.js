@@ -35,7 +35,7 @@ test('dijkstra: visits the closest node and lowers distances when a shorter way 
 
 test("dijkstra: says which nodes can't be reached", () => {
   const list = run([...edges('A-B:1', 'C-D:1'), { op: 'dijkstra', arg: 'A' }, ...steps(3)]);
-  assert.equal(last(list).error, "finished: C, D can't be reached from A");
+  assert.equal(last(list).result, "finished: C, D can't be reached from A");
 });
 
 test('dijkstra refuses negative weights; prim and kruskal accept them', () => {
@@ -76,7 +76,7 @@ test('prim: grows one tree from the start, always by the cheapest edge leaving i
 test('prim variant prim_from_last_node builds a heavier tree or gets stuck', () => {
   const heavier = run([...TREE, { op: 'prim', arg: 'A' }, ...steps(4)], 'prim_from_last_node');
   assert.equal(heavier[7].result, 'added B-C (4), reaching C', 'A-C (3) is cheaper but starts at A, not B');
-  assert.equal(last(heavier).error, 'finished: the tree reaches all 4 nodes, total weight 7');
+  assert.equal(last(heavier).result, 'finished: the tree reaches all 4 nodes, total weight 7');
   const stuck = last(run([...edges('A-B:1', 'A-C:2'), { op: 'prim', arg: 'A' }, ...steps(2)], 'prim_from_last_node'));
   assert.equal(stuck.error, 'stuck at B: every edge from B leads back into the tree');
 });
@@ -100,7 +100,7 @@ test('kruskal: skips an edge whose ends are already connected', () => {
   const list = run([...TRIANGLE, { op: 'kruskal' }, ...steps(5)]);
   assert.equal(list[7].result, 'skipped A-C (3): A and C are already connected, so it would make a cycle');
   assert.equal(list[8].result, 'added C-D (4)');
-  assert.equal(last(list).error, 'finished: the tree connects all 4 nodes, total weight 7');
+  assert.equal(last(list).result, 'finished: the tree connects all 4 nodes, total weight 7');
 });
 
 test('kruskal variant kruskal_no_cycle_check makes a cycle and leaves a node out', () => {

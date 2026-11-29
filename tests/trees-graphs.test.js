@@ -52,7 +52,8 @@ test('bst: the four traversals visit in the textbook orders', () => {
 test('bst: stepping past the end or without a traversal is reported', () => {
   assert.equal(last(runOps(bst, [{ op: 'step' }])).error, 'start a traversal first');
   const done = runOps(bst, [...inserts(5), { op: 'inorder' }, { op: 'step' }, { op: 'step' }]);
-  assert.equal(last(done).error, 'traversal finished');
+  assert.equal(last(done).result, 'traversal finished', 'finishing is news, not a mistake');
+  assert.equal(last(done).error, undefined);
 });
 
 test('bst: a new insert cancels the traversal in progress', () => {

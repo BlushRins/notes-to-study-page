@@ -72,7 +72,7 @@ function stepKahn(state, variant) {
   const run = state.run;
   if (run.queue.length === 0) {
     const left = state.nodes.filter((n) => !run.order.includes(n));
-    if (left.length === 0) return fail(state, finishedText(state, run.order));
+    if (left.length === 0) return finish(state, run.order);
     return fail(state, `stuck: ${left.join(', ')} still have arrows coming in, so the graph has a cycle`);
   }
   const [node, ...queue] = run.queue;
@@ -101,7 +101,7 @@ function stepDfs(state, variant) {
   const top = run.stack.at(-1);
   if (top === undefined) {
     const root = state.nodes.find((n) => !(n in run.status));
-    if (root === undefined) return fail(state, finishedText(state, run.order));
+    if (root === undefined) return finish(state, run.order);
     return enter(state, root, null, variant);
   }
   const next = state.out[top].find((n) => run.status[n] !== 'done');
@@ -125,15 +125,15 @@ function enter(state, node, parent, variant) {
   }, wrong ? `${moved} and write it down` : moved);
 }
 
-// The finished order, plus any arrow that points backwards in it (which a
-// correct topological order never has).
-function finishedText(state, order) {
+// The finished order. An arrow pointing backwards in it (which a correct
+// topological order never has) makes the finish an error.
+function finish(state, order) {
   const backwards = [];
   for (const a of state.nodes) {
     for (const b of state.out[a]) if (order.indexOf(a) > order.indexOf(b)) backwards.push(`${a}→${b}`);
   }
-  if (backwards.length === 0) return `finished: ${order.join(', ')}`;
-  return `finished: ${order.join(', ')}, but ${backwards.join(', ')} ${backwards.length === 1 ? 'points' : 'point'} backwards`;
+  if (backwards.length === 0) return ok(state, `finished: ${order.join(', ')}`);
+  return fail(state, `finished: ${order.join(', ')}, but ${backwards.join(', ')} ${backwards.length === 1 ? 'points' : 'point'} backwards`);
 }
 
 /**

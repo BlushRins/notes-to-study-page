@@ -39,7 +39,7 @@ test('kahn: a cycle leaves nodes behind', () => {
 
 test('kahn variant enqueue_too_early puts B before C even though C-B', () => {
   const ops = [...SHORTCUT, { op: 'kahn' }, ...steps(4)];
-  assert.equal(last(run(ops)).error, 'finished: A, C, B');
+  assert.equal(last(run(ops)).result, 'finished: A, C, B');
   const wrong = run(ops, 'enqueue_too_early');
   assert.equal(wrong[4].result, 'took A; queued B, C');
   assert.equal(last(wrong).error, 'finished: A, B, C, but C→B points backwards');
@@ -49,7 +49,7 @@ test('dfs: a node goes at the front of the order when it finishes', () => {
   const list = run([...DRESS, { op: 'dfs' }, ...steps(13)]);
   assert.deepEqual(results(list.slice(6, 9)), ['start at shirt', 'go from shirt to tie', 'go from tie to jacket']);
   assert.equal(list[9].result, 'finished jacket, so it goes at the front: jacket');
-  assert.equal(last(list).error, 'finished: pants, belt, shoes, shirt, tie, jacket');
+  assert.equal(last(list).result, 'finished: pants, belt, shoes, shirt, tie, jacket');
 });
 
 test('dfs: an arrow back to an unfinished node is a cycle', () => {
