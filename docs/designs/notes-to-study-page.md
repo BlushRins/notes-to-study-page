@@ -193,6 +193,7 @@ Topics without a widget get the generic **unverified step list**. That's tested 
   scripts/lesson.py         sole owner of lesson.json + ingest.json: load, validate, hash, lock
   fonts/                    Atkinson Hyperlegible Next subset (license to confirm)
 tests/                      node:test for widgets + correctionMode; unittest for every build rule
+tests/e2e/page.spec.js      Playwright: open built page as file://, no script errors, Push and Yes work (D7)
 tests/fixtures/             synthetic photos + lessons, one per rejection rule and gate branch
 examples/                   one published sample
 docs/lesson-format.md
@@ -245,7 +246,7 @@ package.json  README.md  LICENSE
   - CI runs the same check on every commit in a push.
 - **Install in Claude Code:** clone the repo anywhere, then symlink `<skill-name>/` into `~/.claude/skills/<skill-name>`.
 - **Install in the Claude app:** zip `<skill-name>/` so the folder sits at the top level of the zip, then upload it under Customize > Skills. *That menu path and whether it syncs to your phone are unverified; M6 confirms both and updates the README.*
-- **CI:** GitHub Actions runs `node --test`, the `unittest` suite, the repo-hygiene checks (file locations, GPS EXIF, attribution), and builds `examples/`.
+- **CI:** GitHub Actions runs `node --test`, the `unittest` suite, a Playwright click-through test of the built example page (eng review D7), the repo-hygiene checks (file locations, GPS EXIF, attribution), and builds `examples/`.
 - **Releases:** each tagged release attaches the skill zip.
 
 ## Next Steps
@@ -256,7 +257,7 @@ package.json  README.md  LICENSE
 - **M1.** Do the assignment. Pick the slice topic: the photo with the clearest example.
 - **M2.** Write `docs/lesson-format.md`, `scripts/lesson.py` and `study.py ingest` (JPEG only, per eng review D1) with their `unittest` cases. Then hand-write the lesson file for the slice photo, with no AI yet.
 - **M3.** Build the slice widget: module + manifest + 1 variant + `node:test`, including underflow. Build `lib/core.js` with `correctionMode` + tests.
-- **M4.** Build `template/study-page.html` and `study.py build` (with the escaping test). Build your hand-written lesson, open it, and study from it once.
+- **M4.** Build `template/study-page.html` and `study.py build` (with the escaping test). Build your hand-written lesson, open it, and study from it once. Add the Playwright click-through test (D7) and run it locally.
 - **M5.** Write `SKILL.md`, run it in Claude Code on the slice photo, and diff the result against your hand-written lesson. Two gates:
   - **fidelity:** at least 95% of lines exact and zero "fixed" lines;
   - **boxes:** each line's box covers that line's ink on at least 80% of lines.
@@ -891,5 +892,86 @@ Keep two answers and write down the trade-off as deliberate: safety over complet
 State: approved
 Actual answer: A) Add third answer (recommended), D6, 2026-11-29
 Accepted scope: add a "Right words, wrong meaning" answer to the correction card; it shows `issue`/`correct` as text with no animation and no misread box; `correctionMode` returns `text` for it; node:test covers the new branch.
+History: none
+Section 2 dispositions: #1 accepted (D6, third answer); #2, #3, #4 and #5 accepted by exact prior approval (premise 2 `:37`, D1 JPEG contract, approved card and predict behavior), carried into Implementation Tasks.
+
+### Section 3: Test review
+Framework: none in the repo yet (no package.json, 0 test files); the approved plan already names `node:test` (Node 26 built in) and Python `unittest`. No framework question. Regression rule: no existing code, so no regression risk.
+
+```
+CODE PATHS (proposed)                                        USER FLOWS
+[+] scripts/study.py ingest (JPEG only, D1)                  [+] Photo to page in Claude Code
+  ├── [PLANNED ★★★] not JPEG → "share as JPEG"                 ├── [PLANNED] M5 fidelity + box gates (manual) [→EVAL]
+  ├── [PLANNED ★★★] truncated JPEG → "looks damaged"           └── [GAP] [→EVAL] SKILL.md change re-checked against baseline
+  ├── [PLANNED ★★★] GPS stripped, ICC/APP0/APP14 kept        [+] Open page offline and study
+  └── [PLANNED ★★ ] orientation + date (missing → today)       ├── [GAP] [→E2E] modules load via import map (D3)
+[+] scripts/lesson.py (rules 1-6)                              ├── [GAP] [→E2E] push/pop updates widget, line lights up
+  ├── [PLANNED ★★★] lines hash on first sight (D4)             ├── [GAP] [→E2E] Yes reveals correction; No shows misread
+  ├── [PLANNED ★★★] rule 1 shape + topic slug + page int       └── [PLANNED ★★] scripts blocked → notes still readable (D5)
+  ├── [PLANNED ★★★] rules 2-4 refs, ids, ops, values         [+] Phone
+  ├── [PLANNED ★★★] rule 5 photo hash                          └── [PLANNED] M6 manual: app download + phone browser
+  └── [PLANNED ★★★] rule 6 repair edits a line → reject      [+] Print to PDF
+[+] scripts/study.py build                                     └── [PLANNED] manual at M8 (print strips)
+  ├── [PLANNED ★★★] target folder exists → refuse
+  ├── [PLANNED ★★★] html.escape + JSON \u003c escaping (<, &, </script>)
+  └── [GAP]         import map wiring + lib/page.js DOM (no unit seam)
+[+] lib/core.js
+  ├── [PLANNED ★★★] correctionMode: ask/animate/steps/text/misread + wrong meaning (D6)
+  └── [PLANNED ★★ ] photoTransform(1..8), predict "empty" chip
+[+] widgets/<topic>.js|.json
+  └── [PLANNED ★★★] every op, every variant, underflow, manifest = exports
+
+COVERAGE (planned): 19/23 paths (83%) | Code paths: 17/18 | User flows: 2/5 [estimated]
+QUALITY: ★★★:14 ★★:4 | GAPS: 4 (3 E2E share one test, 1 eval)
+```
+Legend: ★★★ behavior + edge + error | ★★ happy path | [PLANNED] in the approved plan | [→E2E] needs a real browser | [→EVAL] needs an LLM output check
+
+Findings:
+1. [INFORMATIONAL] (confidence: 8/10) No planned test opens a built page in a browser. Import-map wiring (D3) and `lib/page.js` (D5) have no unit seam, so a broken module entry or a dead Yes button passes every planned test. → R5
+2. [INFORMATIONAL] (confidence: 7/10) `docs/designs/notes-to-study-page.md:258` M5 checks `SKILL.md` output once; later prompt edits have no re-check. → TODO candidate (Final planning decisions).
+
+### R5: A browser smoke test for the built page
+Finding: Section 3 #1, INFORMATIONAL, confidence 8/10, docs/designs/notes-to-study-page.md:245 (CI runs `node --test`, `unittest`, hygiene, builds `examples/`), reviewer Claude (eng review)
+Plan baseline: original proposal: CI runs unit tests and builds `examples/` (:245); no browser test. Not previously approved.
+Runtime evidence: `/usr/bin/chromium` 157 and `npx` exist locally; the D3 probe shows headless Chromium runs import-map modules from file://.
+Value: protects=built page loads offline, modules run, push updates widget, Yes reveals correction; fails_when=an import map entry or lib/page.js wiring breaks; why_new=node:test has no DOM or import map; seam=none; no_claim=iPhone Safari (Chromium only)
+Comparison grid:
+
+| Choice | Current | A | B | C |
+|---|---|---|---|---|
+| R5 browser test depth | none (:245); pending | Playwright test in CI: build `examples/`, open as file://, assert no console errors, notes text present, Push changes the stack, Yes reveals the correction | headless Chromium `--dump-dom` in CI: assert notes text present and a "scripts ready" marker set by `lib/page.js`; no clicks | none; manual check at M4/M5 |
+| R1-R4 | approved (D3-D6) | same | same | same |
+| D1, D2 | approved | same | same | same |
+
+Question D7:
+D7 — Add a test that opens a built page in a real browser?
+Project/branch/task: notes-to-study-page design review on branch notes-to-study-page-design.
+ELI10: All planned tests run code piece by piece. None opens a finished page in a browser, so a broken link between the page's JavaScript files (the import map from D3) or a Yes button that does nothing would pass every test (CI at notes-to-study-page.md:245). A browser test builds the example page, opens it like you would, and clicks a few things. Browser tests are the standard way to catch this.
+Stakes if we pick wrong: a page can pass CI and still be dead when you open it the night before your exam.
+Recommendation: Click-through test because it is the only planned check that catches a dead button or a broken script link.
+Completeness: A=10/10, B=7/10, C=3/10
+Pros / cons: see each option.
+Net: about 20 more minutes of setup versus finding a dead page by hand.
+Header: Browser test
+Options:
+A) Click-through test (recommended)
+A Playwright test in CI builds the example page, opens it as a local file, checks for no script errors, then clicks Push and Yes and checks what changes. (human: ~3h / CC: ~20min)
+✅ Catches a broken script link, a dead button or a wrong reveal
+✅ Runs on every push, so a broken page can't land quietly
+❌ Adds Playwright as a dev dependency and a browser download in CI
+B) Load-only check
+CI opens the built page in headless Chromium and checks that the notes text is there and the scripts finished starting. No clicks. (human: ~1h / CC: ~10min)
+✅ No new dependency: GitHub's runners already include Chrome
+✅ Catches a broken script link between files
+❌ A button that does nothing still passes
+C) Manual only
+No browser test; you check the page by hand at M4 and M5. (no extra work)
+✅ Nothing new to set up or maintain
+✅ You look at the page anyway while studying
+❌ A later change can break the page with every test still green
+
+State: approved
+Actual answer: A) Click-through test (recommended), D7, 2026-11-29
+Accepted scope: `tests/e2e/page.spec.js` (Playwright, dev dependency): build `examples/`, open as file://, assert no console errors, notes text present, Push changes the stack, Yes reveals the correction; run locally from M4, in CI from M8.
 History: none
 <!-- gstack:plan-eng-review:end -->
