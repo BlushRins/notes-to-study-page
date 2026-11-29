@@ -2,6 +2,7 @@
   "id": "stack",
   "title": "Stack",
   "insert_op": "push",
+  "input": { "hint": "a whole number, like 4", "default": "4" },
   "ops": {
     "push": {
       "arg": "int",

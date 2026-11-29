@@ -10,7 +10,7 @@ import { runOps } from '../notes-to-study-page/lib/core.js';
 import * as stack from '../notes-to-study-page/widgets/stack.js';
 
 const widgetsDir = fileURLToPath(new URL('../notes-to-study-page/widgets/', import.meta.url));
-const ARG_KINDS = new Set(['int', 'none']);
+const ARG_KINDS = new Set(['int', 'label', 'edge', 'none']);
 const ANSWER_KINDS = new Set(['value', 'value_or_empty']);
 
 for (const file of readdirSync(widgetsDir).filter((f) => f.endsWith('.json'))) {
@@ -23,14 +23,16 @@ for (const file of readdirSync(widgetsDir).filter((f) => f.endsWith('.json'))) {
     for (const fn of ['initial', 'apply', 'view']) {
       assert.equal(typeof widget[fn], 'function', `widget must export ${fn}()`);
     }
-    assert.ok(['column', 'row'].includes(widget.view(widget.initial()).layout), 'view layout');
+    assert.ok(['column', 'row', 'nodes'].includes(widget.view(widget.initial()).layout), 'view layout');
     assert.deepEqual([...widget.ops].sort(), Object.keys(manifest.ops).sort(), 'ops must match');
     assert.deepEqual([...widget.variants].sort(), Object.keys(manifest.variants).sort(), 'variants must match');
     assert.ok(Object.hasOwn(manifest.ops, manifest.insert_op), 'insert_op must be one of the ops');
-    assert.equal(manifest.ops[manifest.insert_op].arg, 'int', 'tap-to-insert needs an op that takes a value');
+    assert.ok(['int', 'label'].includes(manifest.ops[manifest.insert_op].arg), 'tap-to-insert needs an op that takes a value');
+    assert.ok(manifest.input.hint.trim() && manifest.input.default.trim(), 'free-play input needs a hint and a default');
 
     for (const [name, spec] of Object.entries(manifest.ops)) {
       assert.ok(ARG_KINDS.has(spec.arg), `${name}: unknown arg kind ${spec.arg}`);
+      if (spec.question === null) continue; // no predict question for this op
       assert.ok(spec.question.text.trim(), `${name}: question text`);
       assert.ok(ANSWER_KINDS.has(spec.question.answer), `${name}: unknown answer kind`);
     }

@@ -1,0 +1,40 @@
+{
+  "id": "bst",
+  "title": "Binary search tree",
+  "insert_op": "insert",
+  "input": { "hint": "a whole number, like 8", "default": "8" },
+  "ops": {
+    "insert": {
+      "arg": "int",
+      "question": { "text": "Which node becomes its parent?", "answer": "value" }
+    },
+    "search": {
+      "arg": "int",
+      "question": { "text": "Which node does the search stop at?", "answer": "value" }
+    },
+    "preorder": {
+      "arg": "none",
+      "question": { "text": "Which node is visited first?", "answer": "value" }
+    },
+    "inorder": {
+      "arg": "none",
+      "question": { "text": "Which node is visited first?", "answer": "value" }
+    },
+    "postorder": {
+      "arg": "none",
+      "question": { "text": "Which node is visited first?", "answer": "value" }
+    },
+    "levelorder": {
+      "arg": "none",
+      "question": { "text": "Which node is visited first?", "answer": "value" }
+    },
+    "step": {
+      "arg": "none",
+      "question": { "text": "Which node is visited next?", "answer": "value" }
+    }
+  },
+  "variants": {
+    "insert_wrong_side": { "claim": "smaller values go to the right" },
+    "inorder_as_preorder": { "claim": "inorder visits the root first" }
+  }
+}

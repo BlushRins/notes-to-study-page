@@ -1,0 +1,25 @@
+{
+  "id": "graph",
+  "title": "Graph",
+  "insert_op": "bfs",
+  "input": { "hint": "an edge like A-B, or a start node like A", "default": "A-B" },
+  "ops": {
+    "add_edge": { "arg": "edge", "question": null },
+    "bfs": {
+      "arg": "label",
+      "question": { "text": "Which node is visited first?", "answer": "value" }
+    },
+    "dfs": {
+      "arg": "label",
+      "question": { "text": "Which node is visited first?", "answer": "value" }
+    },
+    "step": {
+      "arg": "none",
+      "question": { "text": "Which node is visited next?", "answer": "value" }
+    }
+  },
+  "variants": {
+    "bfs_uses_stack": { "claim": "BFS takes the newest node next, like a stack" },
+    "no_visited_check": { "claim": "you don't need to check if a node was already visited" }
+  }
+}
