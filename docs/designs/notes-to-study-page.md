@@ -1030,4 +1030,48 @@ State: approved
 Actual answer: A) Add to TODOS (recommended), D8, 2026-11-29
 Accepted scope: TODOS.md P2 item "Re-check Claude's transcription after every SKILL.md change" (private local answer key, re-run the M5 comparison on each SKILL.md change; depends on M5). No change to M1-M9 scope.
 History: none
+### R7: TODO: switch to a Node-only toolchain if the Claude app sandbox has Node
+Finding: Section 1 #5 (design-twice Shape 2), INFORMATIONAL, confidence 7/10, docs/designs/notes-to-study-page.md:138 ("that the manifest matches what the JS exports"), reviewer Claude (eng review)
+Plan baseline: Shape 1 kept: Python validates against JSON manifests; JS widgets implement ops; a node:test keeps the two in sync. Not previously approved as a follow-up.
+Runtime evidence: Node 26 and Python 3.14 exist on the laptop; whether the Claude app sandbox has Node is unknown (M6 checks).
+TODO draft: **What:** if M6 finds Node in the Claude app sandbox, replace `scripts/study.py` + `scripts/lesson.py` + JSON manifests with one Node build where each widget validates its own ops. **Why:** removes the hand-synced manifest copy and the Python/JS split. **Pros:** one language, deeper widget modules, no manifest sync test. **Cons:** a rewrite of working scripts; only worth it if Node is available everywhere the skill runs. **Context:** design-twice comparison in Section 1 #5; decision point is the M6 result. **Depends on:** M6. **Effort:** M. **Priority:** P3.
+Comparison grid:
+
+| Choice | Current | A | B | C |
+|---|---|---|---|---|
+| R7 Node-only follow-up | not tracked; pending | add to TODOS.md (P3, decide after M6) | skip | build now: switch v1 to Node-only before M2 |
+| R1-R6 | approved (D3-D8) | same | same | same |
+| D1, D2 | approved | same | same | same |
+
+Question D9:
+D9 — Track a possible switch to an all-JavaScript toolchain, decided after the phone test?
+Project/branch/task: notes-to-study-page design review on branch notes-to-study-page-design.
+ELI10: The plan uses Python to check lessons and JavaScript to run widgets, so each widget's list of operations is written twice, once as a JSON manifest and once in code, with a test keeping them in sync (notes-to-study-page.md:138). If the Claude app turns out to have Node (JavaScript outside the browser), one all-JavaScript toolchain would remove that duplicate list. Nobody knows yet whether it does; M6 finds out.
+Stakes if we pick wrong: track nothing and you keep paying for the duplicate list forever; switch now and you might build on something the phone can't run.
+Recommendation: Add to TODOS because it's only worth doing once M6 proves Node is available, and a TODO keeps the idea from getting lost.
+Note: options differ in kind, not coverage — no completeness score.
+Pros / cons: see each option.
+Net: a parked idea versus a gamble now or a lost idea.
+Header: TODO Node
+Options:
+A) Add to TODOS (recommended)
+Add a P3 item: after M6, if the Claude app has Node, consider replacing the Python scripts and JSON manifests with one Node build. (human: ~1 day / CC: ~1h, only if done)
+✅ Keeps a real simplification on the list without risking v1
+✅ The decision waits for evidence from M6
+❌ One more item on TODOS.md that may never be done
+B) Skip
+Don't track it; keep Python plus JSON manifests for good. (no work)
+✅ Nothing new to track or think about
+✅ The current plan already works and is tested
+❌ The duplicate operation list stays, and the idea is lost
+C) Build it now
+Switch v1 to Node-only before M2. (human: ~1 day / CC: ~1h, now)
+✅ One language from the start, with no duplicate list
+✅ No rewrite later
+❌ Might not run in the Claude app if it has no Node
+
+State: approved
+Actual answer: A) Add to TODOS (recommended), D9, 2026-11-29
+Accepted scope: TODOS.md P3 item "Consider an all-JavaScript toolchain if the Claude app has Node" (decide after M6). No change to M1-M9 scope.
+History: none
 <!-- gstack:plan-eng-review:end -->
