@@ -981,4 +981,53 @@ Section 3 dispositions: #1 accepted (D7, Playwright click-through test); #2 move
 2. [INFORMATIONAL] (confidence: 5/10) Medium confidence, verify this is actually an issue: Claude reads large photos at reduced resolution, so very small handwriting may lose detail and box accuracy. The approved M5 fidelity and box gates measure this on the slice photo; no question.
 
 Section 4 dispositions: #1 accepted by exact prior approval (index groups and links pages, `:116`); #2 covered by the approved M5 gates.
+### Outside voice
+Outside voice unavailable: Codex model policy refused the custom endpoint model `gpt-6.1-terra` (not the frontier plan-review tier; "No Codex call was made"), and the native Plan fallback needs a background Agent, which this host routes through its own delegation tool. Fix: `gstack-config set model_frontier_openai <model-id-your-endpoint-serves>` or `gstack-config set plan_review_tier host`. Continuing to planning decisions and Approval readiness. (OUTSIDE_VOICE_UNAVAILABLE)
+
+### Final planning decisions: TODOs
+
+### R6: TODO: re-check SKILL.md output whenever the prompt changes
+Finding: Section 3 #2, INFORMATIONAL, confidence 7/10, docs/designs/notes-to-study-page.md:258 (M5 diffs SKILL.md output against the hand-written lesson once), reviewer Claude (eng review)
+Plan baseline: original proposal: one-time M5 fidelity and box gates; no re-check on later `SKILL.md` edits. Not previously approved.
+Runtime evidence: none; no code exists.
+TODO draft: **What:** keep the slice photo's hand-written lesson as a private local baseline (`~/study-pages/baseline/`) and re-run the M5 fidelity and box diff whenever `SKILL.md` changes. **Why:** a prompt edit can quietly make Claude "fix" spelling or misplace boxes. **Pros:** catches transcription regressions before they reach a study page. **Cons:** manual or scripted step on every prompt change; baseline stays private, so CI can't run it. **Context:** M5 builds the diff once; this makes it repeatable (`study.py check-baseline` or a short script). **Depends on:** M5. **Effort:** S. **Priority:** P2.
+Comparison grid:
+
+| Choice | Current | A | B | C |
+|---|---|---|---|---|
+| R6 SKILL.md re-check | none after M5; pending | add to TODOS.md (P2, after M5) | skip | build now: add the baseline re-check to M5 scope |
+| R1-R5 | approved (D3-D7) | same | same | same |
+| D1, D2 | approved | same | same | same |
+
+Question D8:
+D8 — Add a TODO to re-check Claude's transcription every time you change SKILL.md?
+Project/branch/task: notes-to-study-page design review on branch notes-to-study-page-design.
+ELI10: M5 checks once that Claude copies your notes exactly, by comparing its lesson with one you wrote by hand (notes-to-study-page.md:258). Later, when you tweak SKILL.md, nothing re-checks it, so a small prompt change could make Claude start "fixing" your spelling again. Keeping your hand-written lesson as a private answer key and re-running the comparison after each prompt change catches that.
+Stakes if we pick wrong: a prompt tweak quietly breaks "never change my notes", and you find out from a wrong study page.
+Recommendation: Add to TODOS because it protects your main promise and costs little, but isn't needed before your first page.
+Note: options differ in kind, not coverage — no completeness score.
+Pros / cons: see each option.
+Net: a small follow-up task versus a silent transcription regression.
+Header: TODO re-check
+Options:
+A) Add to TODOS (recommended)
+Add a P2 item to TODOS.md: keep the slice lesson as a private answer key and re-run the M5 comparison after every SKILL.md change. (human: ~2h / CC: ~10min, after M5)
+✅ Catches a prompt change that starts "fixing" your words
+✅ Doesn't add work before your first study page
+❌ Runs on your laptop only; the answer key is private, so CI can't
+B) Skip
+Don't track it; rely on the one-time M5 check. (no work)
+✅ Nothing more to maintain
+✅ Keeps TODOS.md short
+❌ Later prompt edits can break transcription with no warning
+C) Build it now
+Add the repeatable re-check to M5 itself. (human: ~2h / CC: ~10min, during M5)
+✅ The safety net exists from the first SKILL.md version
+✅ No separate task to remember later
+❌ Adds work to the milestone right before your first real page
+
+State: approved
+Actual answer: A) Add to TODOS (recommended), D8, 2026-11-29
+Accepted scope: TODOS.md P2 item "Re-check Claude's transcription after every SKILL.md change" (private local answer key, re-run the M5 comparison on each SKILL.md change; depends on M5). No change to M1-M9 scope.
+History: none
 <!-- gstack:plan-eng-review:end -->
