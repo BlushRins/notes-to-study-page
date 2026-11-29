@@ -1,0 +1,13 @@
+# Generated study files hold your private notes; they live in ~/study-pages,
+# never in this repo. The only exceptions are the published example and the
+# synthetic test fixtures.
+lesson.json
+ingest.json
+photo.*
+page.html
+!examples/**
+!tests/fixtures/**
+
+# Local tool state and Python caches
+.gstack/
+__pycache__/
