@@ -311,6 +311,33 @@ class GraphLessons(LessonTestCase):
         self.assertRule(4, "lines[1].values[0]", data)
 
 
+class HeapLessons(LessonTestCase):
+    """Rule 4: an op with a fixed list of choices only accepts those."""
+
+    def lesson(self, order_arg):
+        return {
+            "meta": {"topic": "heaps", "page": 1, "widget": "heap"},
+            "lines": [{"n": 1, "text": "max-heap: insert 4, 9", "box": BOX}],
+            "scenes": [{"ops": [
+                {"op": "order", "arg": order_arg, "line": 1},
+                {"op": "insert", "arg": 4, "line": 1},
+                {"op": "insert", "arg": 9, "line": 1},
+                {"op": "step", "line": 1},
+            ]}],
+        }
+
+    def test_min_and_max_are_accepted(self):
+        for choice in ("min", "max"):
+            with self.subTest(choice=choice):
+                self.fresh_folder()
+                self.write_lesson(self.lesson(choice))
+                lesson.check_lesson(self.folder)
+
+    def test_other_orders_are_rejected(self):
+        error = self.assertRule(4, "scenes[0].ops[0].arg", self.lesson("big"))
+        self.assertIn("min, max", str(error))
+
+
 class References(LessonTestCase):
     """Rule 2."""
 

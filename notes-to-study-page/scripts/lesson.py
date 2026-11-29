@@ -432,6 +432,8 @@ def _check_op(op: dict, manifest: dict, field: str) -> None:
         raise LessonError(4, f"{field}.arg", f"{op['op']} needs a node name like A (letters or digits, up to 8)")
     if spec["arg"] == "edge" and not (isinstance(op.get("arg"), str) and _EDGE_RE.fullmatch(op["arg"])):
         raise LessonError(4, f"{field}.arg", f"{op['op']} needs an edge like A-B")
+    if "choices" in spec and op.get("arg") not in spec["choices"]:
+        raise LessonError(4, f"{field}.arg", f"{op['op']} must be one of: {', '.join(spec['choices'])}")
 
 
 # ------------------------------------------------------------------- rule 2
