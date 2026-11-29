@@ -1,0 +1,156 @@
+{
+  "meta": {
+    "topic": "stacks",
+    "page": 1,
+    "widget": "stack"
+  },
+  "lines": [
+    {
+      "n": 1,
+      "text": "Stack = LIFO",
+      "box": {
+        "x": 0.1111,
+        "y": 0.1382,
+        "w": 0.3356,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 2,
+      "text": "push(x) → add to top",
+      "box": {
+        "x": 0.1111,
+        "y": 0.2473,
+        "w": 0.5333,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 3,
+      "text": "pop() → remove top",
+      "box": {
+        "x": 0.1111,
+        "y": 0.3564,
+        "w": 0.5033,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 4,
+      "text": "peek() → remove top + return it",
+      "box": {
+        "x": 0.1111,
+        "y": 0.4655,
+        "w": 0.78,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 5,
+      "text": "used for: undo, br?ckets",
+      "box": {
+        "x": 0.1111,
+        "y": 0.5745,
+        "w": 0.6133,
+        "h": 0.0582
+      },
+      "unclear": [
+        [
+          16,
+          24
+        ]
+      ]
+    },
+    {
+      "n": 6,
+      "text": "push 3, push 7, pop",
+      "box": {
+        "x": 0.1111,
+        "y": 0.6836,
+        "w": 0.4933,
+        "h": 0.0582
+      },
+      "values": [
+        [
+          5,
+          6
+        ],
+        [
+          13,
+          14
+        ]
+      ]
+    }
+  ],
+  "added": [
+    {
+      "after_line": 1,
+      "text": "LIFO means last in, first out: the newest item leaves first."
+    },
+    {
+      "after_line": 3,
+      "text": "pop() on an empty stack is an error, called underflow."
+    },
+    {
+      "after_line": 5,
+      "text": "Also the call stack: each function call pushes a frame and each return pops it."
+    }
+  ],
+  "corrections": [
+    {
+      "line": 4,
+      "reading": "peek removes the top item and returns it",
+      "issue": "peek only looks at the top. It doesn't remove anything.",
+      "correct": "peek() returns the top item and leaves the stack unchanged.",
+      "variant": "peek_removes_top",
+      "ops": [
+        {
+          "op": "push",
+          "arg": 3,
+          "line": 6
+        },
+        {
+          "op": "push",
+          "arg": 7,
+          "line": 6
+        },
+        {
+          "op": "peek",
+          "line": 4
+        },
+        {
+          "op": "pop",
+          "line": 3
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "ops": [
+        {
+          "op": "push",
+          "arg": 3,
+          "line": 6
+        },
+        {
+          "op": "push",
+          "arg": 7,
+          "line": 6
+        },
+        {
+          "op": "pop",
+          "line": 3
+        },
+        {
+          "op": "pop",
+          "line": 3
+        },
+        {
+          "op": "pop",
+          "line": 3
+        }
+      ]
+    }
+  ]
+}
