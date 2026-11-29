@@ -143,7 +143,7 @@ Topics without a widget get the generic **unverified step list**. That's tested 
 - `ask`: no answer yet;
 - `animate`: Yes, with the widget, variant and `ops[]` all valid;
 - `steps`: Yes, no variant, but `unverified_steps` is present;
-- `text`: Yes, with nothing to animate;
+- `text`: Yes with nothing to animate, or "right words, wrong meaning" (D6);
 - `misread`: No.
 
 `node:test` covers every branch.
@@ -152,6 +152,7 @@ Topics without a widget get the generic **unverified step list**. That's tested 
 
 - **Correction card:** "I read line 5 as '<reading>', meaning <variant claim>. Is that what you meant?" One **Yes** confirms both the reading and the variant. Before you answer (`ask`), the card shows only that question; `issue` and `correct` stay hidden until Yes.
 - **The "No" path:** the card collapses to "Misread. I won't correct this line." No animation and no step list. A text box lets you type what you actually wrote. It shows next to the AI's transcript line, lives only in the open page, and isn't saved (Open Question 4).
+- **"Right words, wrong meaning"** (eng review D6): a third answer for when the reading is right but the claimed mistake isn't yours. The card shows the written correction (`issue` and `correct`) with no animation and no misread box; `correctionMode` returns `text`.
 - **Transcript fidelity:**
   - `SKILL.md` requires exact copying: keep misspellings, notation and mistakes, and never normalize.
   - Every line has a "not what I wrote" control with the same type-it-yourself box.
@@ -840,5 +841,55 @@ Keep the plan: the page embeds the lesson data and lib/page.js draws every part.
 State: approved
 Actual answer: A) Build writes text (recommended), D5, 2026-11-29
 Accepted scope: `study.py build` writes photo, transcript, fill-ins and correction question cards as static HTML (Python `html.escape`); `lib/page.js` adds widget, toggles, linked highlights and the Yes/No reveal; `issue`/`correct` stay hidden until Yes; the escaping test checks the page with and without scripts.
+History: none
+Section 1 dispositions: #1 accepted (D3, import map); #2 accepted (D4, lock at first attempt); #3 accepted (D5, build writes text); #4 accepted by exact prior approval (`:82` topic is a slug), carried as a rule-1 check; #5 recorded, no remedy needed.
+
+### Section 2: Code quality findings
+1. [INFORMATIONAL] (confidence: 8/10) `docs/designs/notes-to-study-page.md:153` "One **Yes** confirms both the reading and the variant." + `:154` "The "No" path: the card collapses to "Misread. I won't correct this line."" Missing edge case: words read correctly but the wrong mistake (variant) chosen; the only escape is "Misread", which drops a valid written correction. → R4
+2. [INFORMATIONAL] (confidence: 8/10) `:85` "`text`: verbatim, with `?` for unreadable characters" collides with real `?` in notes (ternaries, "empty?"). Clarification of approved premise 2: `?` means unreadable only inside an `unclear[]` span; M5 scores an unclear span as a miss unless both lessons mark it unclear. No question.
+3. [INFORMATIONAL] (confidence: 8/10) `:74` "strips all metadata (EXIF/GPS, PNG text chunks) without re-encoding pixels" would also drop the ICC color profile and change displayed colors. Required by premise 2 (`:37` "pixels unchanged"): keep JFIF APP0, ICC APP2 and Adobe APP14; drop Exif/XMP APP1, APP13 and COM. No question.
+4. [INFORMATIONAL] (confidence: 7/10) Error handling: ingest has no stated behavior for a truncated or corrupt JPEG. Part of the approved JPEG contract (D1): reject with "this photo looks damaged, export it again"; unittest with a truncated fixture. No question.
+5. [INFORMATIONAL] (confidence: 7/10) `:153` card text "meaning <variant claim>" has no wording for corrections without a variant, and `:160` predict chips come only from scene values ("empty" can't be answered). Necessary details of approved behavior: drop the "meaning" clause when there is no variant; each manifest predict question declares its answer type and any fixed chips such as "empty". No question.
+
+### R4: A separate answer for "right words, wrong mistake" on the correction card
+Finding: Section 2 #1, INFORMATIONAL, confidence 8/10, docs/designs/notes-to-study-page.md:153 / :154, reviewer Claude (eng review)
+Plan baseline: original proposal: two answers, Yes (confirms reading and variant, :153) and No (misread card, :154). Not previously approved as a two-answer limit.
+Runtime evidence: none; no code exists.
+Comparison grid:
+
+| Choice | Current | A | B |
+|---|---|---|---|
+| R4 third card answer | two answers: Yes / No (:153, :154); pending | add "Right words, wrong meaning": shows `issue`/`correct` as text, no animation, no misread box; `correctionMode` returns `text` for it | keep Yes / No; document "safety over completeness" as deliberate |
+| R1 JS joining | approved (D3) | same | same |
+| R2 line-lock timing | approved (D4) | same | same |
+| R3 rendering split | approved (D5) | same | same |
+| D1 JPEG-first ingest | approved (D1) | same | same |
+| D2 two-file Python layout | approved (D2) | same | same |
+
+Question D6:
+D6 — Add a third answer for when the AI read your words right but picked the wrong mistake?
+Project/branch/task: notes-to-study-page design review on branch notes-to-study-page-design.
+ELI10: The correction card asks about two things at once: did I read your line right, and is this the mistake you made (notes-to-study-page.md:153). If the words are right but the claimed mistake isn't yours, your only choice today is No, which marks the line "Misread" (:154) and throws away a written correction that might still help. A third button, "Right words, wrong meaning", would keep the written correction but never play the animation.
+Stakes if we pick wrong: you either watch an animation of a mistake you never made, or you lose a correction you needed.
+Recommendation: Add third answer because it keeps the written fix without ever animating a mistake you didn't make.
+Completeness: A=9/10, B=7/10
+Pros / cons: see each option.
+Net: one more button versus losing valid corrections.
+Header: Third answer
+Options:
+A) Add third answer (recommended)
+Add a "Right words, wrong meaning" button. It shows the written correction (issue and correct) with no animation and no misread box; correctionMode returns text for it. (human: ~1h / CC: ~5min)
+✅ You never have to accept an animation of a mistake you didn't make
+✅ A written correction that's still right isn't thrown away
+❌ One more button on the card and one more gate branch to test
+B) Keep Yes and No
+Keep two answers and write down the trade-off as deliberate: safety over completeness. (no extra work)
+✅ A simpler card with only two choices to think about
+✅ No new branch in the correction gate
+❌ Right words plus the wrong mistake forces "Misread" and loses the fix
+
+State: approved
+Actual answer: A) Add third answer (recommended), D6, 2026-11-29
+Accepted scope: add a "Right words, wrong meaning" answer to the correction card; it shows `issue`/`correct` as text with no animation and no misread box; `correctionMode` returns `text` for it; node:test covers the new branch.
 History: none
 <!-- gstack:plan-eng-review:end -->
