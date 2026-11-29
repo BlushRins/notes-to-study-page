@@ -91,6 +91,7 @@ class ValidLesson(LessonTestCase):
         data["lines"][4]["values"] = []
         data["corrections"] = [dict(VALID["corrections"][1])]
         del data["corrections"][0]["misconception"]
+        data["scenes"] = []
         self.write_lesson(data)
         lesson.check_lesson(self.folder)
 
@@ -183,8 +184,43 @@ class Shape(LessonTestCase):
         self.assertRule(1, "lesson.json")
 
 
+def without_widget(data):
+    """VALID with no widget: no variants, ops or scenes left to play."""
+    data["meta"]["widget"] = None
+    data["corrections"] = [dict(VALID["corrections"][1])]
+    data["scenes"] = []
+    return data
+
+
+class Ids(LessonTestCase):
+    """Rule 3: the widget and every mistake variant exist in widgets/*.json."""
+
+    def test_unknown_widget_lists_the_available_ones(self):
+        data = copy.deepcopy(VALID)
+        data["meta"]["widget"] = "queue"
+        error = self.assertRule(3, "meta.widget", data)
+        self.assertIn("stack", str(error))
+
+    def test_widget_id_can_not_be_a_path(self):
+        data = copy.deepcopy(VALID)
+        data["meta"]["widget"] = "../stack"
+        self.assertRule(1, "meta.widget", data)
+
+    def test_unknown_variant_lists_the_known_ones(self):
+        data = copy.deepcopy(VALID)
+        data["corrections"][0]["variant"] = "push_adds_to_bottom"
+        error = self.assertRule(3, "corrections[0].variant", data)
+        self.assertIn("peek_removes_top", str(error))
+
+    def test_variant_without_a_widget(self):
+        data = without_widget(copy.deepcopy(VALID))
+        data["corrections"] = [copy.deepcopy(VALID["corrections"][0])]
+        data["lines"][4]["values"] = []
+        self.assertRule(3, "corrections[0].variant", data)
+
+
 class OpsAndValues(LessonTestCase):
-    """Rule 4's checks that don't need a widget manifest."""
+    """Rule 4."""
 
     def test_variant_without_ops_is_rejected(self):
         data = copy.deepcopy(VALID)
@@ -192,9 +228,42 @@ class OpsAndValues(LessonTestCase):
         self.assertRule(4, "corrections[0].ops", data)
 
     def test_values_must_be_empty_without_a_widget(self):
+        self.assertRule(4, "lines[4].values", without_widget(copy.deepcopy(VALID)))
+
+    def test_scenes_need_a_widget(self):
+        data = without_widget(copy.deepcopy(VALID))
+        data["lines"][4]["values"] = []
+        data["scenes"] = copy.deepcopy(VALID["scenes"])
+        self.assertRule(4, "scenes[0].ops", data)
+
+    def test_unknown_op_lists_the_widget_ops(self):
         data = copy.deepcopy(VALID)
-        data["meta"]["widget"] = None
-        self.assertRule(4, "lines[4].values", data)
+        data["scenes"][0]["ops"][0]["op"] = "enqueue"
+        error = self.assertRule(4, "scenes[0].ops[0].op", data)
+        self.assertIn("push", str(error))
+
+    def test_push_needs_a_whole_number(self):
+        for arg in (None, "3", 2.5):  # true/false is already a rule 1 (shape) error
+            with self.subTest(arg=arg):
+                self.fresh_folder()
+                data = copy.deepcopy(VALID)
+                op = data["corrections"][0]["ops"][0]
+                if arg is None:
+                    del op["arg"]
+                else:
+                    op["arg"] = arg
+                self.assertRule(4, "corrections[0].ops[0].arg", data)
+
+    def test_pop_takes_no_argument(self):
+        data = copy.deepcopy(VALID)
+        data["scenes"][0]["ops"][1]["arg"] = 1
+        self.assertRule(4, "scenes[0].ops[1].arg", data)
+
+    def test_tappable_value_must_be_a_whole_number(self):
+        data = copy.deepcopy(VALID)
+        data["lines"][4]["values"] = [[0, 4]]  # "push" is a word, not a value
+        error = self.assertRule(4, "lines[4].values[0]", data)
+        self.assertIn("'push'", str(error))
 
 
 class References(LessonTestCase):

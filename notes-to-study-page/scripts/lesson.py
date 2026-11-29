@@ -13,12 +13,11 @@ Build rules checked here, in this order:
                    in ingest.json; every later check must match it (D4)
   1  shape         every field has the right type; topic is a slug and page a
                    positive whole number
-  4  ops, values   a correction with a variant has ops; no tappable values when
-                   there is no widget (the manifest checks come with the widgets)
   2  references    every line number and character offset points at real text
+  3  ids           the widget and every mistake variant exist in widgets/*.json
+  4  ops, values   every op and argument is one the widget accepts, and every
+                   tappable value fits the widget's insert op
   5  photo         the photo file still matches the fingerprint taken at ingest
-Rule 3 (widget and variant ids) needs the widget manifests and arrives with
-the first widget.
 """
 from __future__ import annotations
 
@@ -37,12 +36,16 @@ INGEST_VERSION = 1
 RULE_NAMES = {
     1: "shape",
     2: "references",
+    3: "ids",
     4: "ops and values",
     5: "photo",
     6: "frozen lines",
 }
 
 _TOPIC_RE = re.compile(r"[a-z0-9-]{1,40}")
+_WIDGET_RE = re.compile(r"[a-z0-9_-]{1,40}")
+_INT_TEXT_RE = re.compile(r"-?[0-9]+")
+WIDGETS_DIR = Path(__file__).resolve().parents[1] / "widgets"
 _SHA_RE = re.compile(r"[0-9a-f]{64}")
 _PHOTO_FILE_RE = re.compile(r"photo\.jpg")
 _EPS = 1e-9
@@ -142,8 +145,8 @@ def load_lesson(folder: Path) -> object:
         raise LessonError(1, LESSON_FILE, f"is not valid JSON ({exc})") from None
 
 
-def check_lesson(folder: Path) -> dict:
-    """Check folder/lesson.json against rules 6, 1, 4, 2 and 5; return the lesson.
+def check_lesson(folder: Path, widgets_dir: Path = WIDGETS_DIR) -> dict:
+    """Check folder/lesson.json against rules 6, 1, 2, 3, 4 and 5; return the lesson.
 
     The line-text lock (rule 6) is taken before any other rule runs, so even
     the repairs Claude makes after a failed first check can't change your
@@ -155,10 +158,22 @@ def check_lesson(folder: Path) -> dict:
     lesson = load_lesson(folder)
     _lock_lines(folder, ingest, lesson)
     _check_shape(lesson)
-    _check_ops_and_values(lesson)
     _check_references(lesson)
+    widget = lesson["meta"]["widget"]
+    manifest = load_manifest(widgets_dir, widget) if widget is not None else None
+    _check_ids(lesson, manifest)
+    _check_ops_and_values(lesson, manifest)
     _check_photo(folder, ingest)
     return lesson
+
+
+def load_manifest(widgets_dir: Path, widget: str) -> dict:
+    """Load widgets/<widget>.json; an unknown widget id breaks rule 3."""
+    path = widgets_dir / f"{widget}.json"
+    if not path.is_file():
+        available = ", ".join(sorted(p.stem for p in widgets_dir.glob("*.json"))) or "none"
+        raise LessonError(3, "meta.widget", f"no widget named '{widget}'; available: {available}")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def lines_fingerprint(texts: list) -> str:
@@ -223,8 +238,8 @@ def _check_shape(lesson: object) -> None:
     if not _is_int(meta["page"]) or meta["page"] < 1:
         raise LessonError(1, "meta.page", "must be a whole number, 1 or more")
     widget = meta["widget"]
-    if widget is not None and (not isinstance(widget, str) or not widget):
-        raise LessonError(1, "meta.widget", "must be a widget id or null")
+    if widget is not None and (not isinstance(widget, str) or not _WIDGET_RE.fullmatch(widget)):
+        raise LessonError(1, "meta.widget", "must be a widget id like 'stack' or null")
 
     lines = lesson["lines"]
     if not isinstance(lines, list) or not lines:
@@ -351,17 +366,65 @@ def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+# ------------------------------------------------------------------- rule 3
+
+
+def _check_ids(lesson: dict, manifest: dict | None) -> None:
+    for index, item in enumerate(lesson.get("corrections", [])):
+        if "variant" not in item:
+            continue
+        field = f"corrections[{index}].variant"
+        if manifest is None:
+            raise LessonError(3, field, "a mistake variant needs a widget; set meta.widget or drop the variant")
+        if item["variant"] not in manifest["variants"]:
+            known = ", ".join(sorted(manifest["variants"]))
+            raise LessonError(3, field, f"'{item['variant']}' isn't a known {manifest['id']} mistake; known: {known}")
+
+
 # ------------------------------------------------------------------- rule 4
 
 
-def _check_ops_and_values(lesson: dict) -> None:
+def _check_ops_and_values(lesson: dict, manifest: dict | None) -> None:
+    op_lists = [(f"scenes[{i}].ops", scene["ops"]) for i, scene in enumerate(lesson.get("scenes", []))]
     for index, item in enumerate(lesson.get("corrections", [])):
         if "variant" in item and not item.get("ops"):
             raise LessonError(4, f"corrections[{index}].ops", "a correction with a variant needs a non-empty ops list")
-    if lesson["meta"]["widget"] is None:
+        if "ops" in item:
+            op_lists.append((f"corrections[{index}].ops", item["ops"]))
+
+    if manifest is None:
+        for field, ops in op_lists:
+            if ops:
+                raise LessonError(4, field, "ops need a widget; set meta.widget or use unverified_steps")
         for index, line in enumerate(lesson["lines"]):
             if line.get("values"):
                 raise LessonError(4, f"lines[{index}].values", "must be empty when the lesson has no widget")
+        return
+
+    for field, ops in op_lists:
+        for index, op in enumerate(ops):
+            _check_op(op, manifest, f"{field}[{index}]")
+    insert_arg = manifest["ops"][manifest["insert_op"]]["arg"]
+    for index, line in enumerate(lesson["lines"]):
+        for span_index, (start, end) in enumerate(line.get("values", [])):
+            token = line["text"][start:end]
+            if insert_arg == "int" and not _INT_TEXT_RE.fullmatch(token):
+                raise LessonError(
+                    4,
+                    f"lines[{index}].values[{span_index}]",
+                    f"'{token}' isn't a whole number, so tapping it can't {manifest['insert_op']} it",
+                )
+
+
+def _check_op(op: dict, manifest: dict, field: str) -> None:
+    spec = manifest["ops"].get(op["op"])
+    if spec is None:
+        known = ", ".join(manifest["ops"])
+        raise LessonError(4, f"{field}.op", f"'{op['op']}' isn't a {manifest['id']} op; ops: {known}")
+    if spec["arg"] == "none" and "arg" in op:
+        raise LessonError(4, f"{field}.arg", f"{op['op']} takes no argument")
+    if spec["arg"] == "int" and not _is_int(op.get("arg")):
+        raise LessonError(4, f"{field}.arg", f"{op['op']} needs a whole number")
 
 
 # ------------------------------------------------------------------- rule 2
