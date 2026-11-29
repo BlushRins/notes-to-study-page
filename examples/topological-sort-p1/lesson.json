@@ -1,0 +1,332 @@
+{
+  "meta": {
+    "topic": "topological-sort",
+    "page": 1,
+    "widget": "topo"
+  },
+  "lines": [
+    {
+      "n": 1,
+      "text": "Topological sort (DAG only)",
+      "box": {
+        "x": 0.1111,
+        "y": 0.1382,
+        "w": 0.6556,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 2,
+      "text": "shirt→tie, tie→jacket, belt→jacket",
+      "box": {
+        "x": 0.1111,
+        "y": 0.2473,
+        "w": 0.8233,
+        "h": 0.0582
+      },
+      "values": [
+        [
+          0,
+          5
+        ]
+      ]
+    },
+    {
+      "n": 3,
+      "text": "pants→shoes, pants→belt",
+      "box": {
+        "x": 0.1111,
+        "y": 0.3564,
+        "w": 0.56,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 4,
+      "text": "Kahn: take in-degree 0 nodes",
+      "box": {
+        "x": 0.1111,
+        "y": 0.4655,
+        "w": 0.68,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 5,
+      "text": "DFS: write nodes down as you visit",
+      "box": {
+        "x": 0.1111,
+        "y": 0.5745,
+        "w": 0.8233,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 6,
+      "text": "shirt tie jacket belt pants shoes",
+      "box": {
+        "x": 0.1111,
+        "y": 0.6836,
+        "w": 0.7989,
+        "h": 0.0582
+      }
+    }
+  ],
+  "added": [
+    {
+      "after_line": 1,
+      "text": "DAG = directed acyclic graph: every edge is an arrow, and there are no cycles."
+    },
+    {
+      "after_line": 4,
+      "text": "Taking a node removes its arrows; a node joins the queue once nothing points to it."
+    }
+  ],
+  "corrections": [
+    {
+      "line": 5,
+      "reading": "DFS gives the order if you write each node down when you first visit it",
+      "issue": "A node can be reached before everything that points to it: jacket is reached from tie before belt has been visited.",
+      "correct": "Write a node down when it finishes (all its arrows explored), at the front of the list.",
+      "variant": "dfs_discovery_order",
+      "ops": [
+        {
+          "op": "add_edge",
+          "arg": "shirt-tie",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "tie-jacket",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "belt-jacket",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "pants-shoes",
+          "line": 3
+        },
+        {
+          "op": "add_edge",
+          "arg": "pants-belt",
+          "line": 3
+        },
+        {
+          "op": "dfs",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        }
+      ]
+    },
+    {
+      "line": 6,
+      "reading": "shirt tie jacket belt pants shoes",
+      "issue": "belt→jacket and pants→belt point backwards in this order.",
+      "correct": "One valid order: pants shoes belt shirt tie jacket.",
+      "misconception": "an order where some arrows point backwards"
+    }
+  ],
+  "scenes": [
+    {
+      "ops": [
+        {
+          "op": "add_edge",
+          "arg": "shirt-tie",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "tie-jacket",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "belt-jacket",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "pants-shoes",
+          "line": 3
+        },
+        {
+          "op": "add_edge",
+          "arg": "pants-belt",
+          "line": 3
+        },
+        {
+          "op": "kahn",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        }
+      ]
+    },
+    {
+      "ops": [
+        {
+          "op": "add_edge",
+          "arg": "shirt-tie",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "tie-jacket",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "belt-jacket",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "pants-shoes",
+          "line": 3
+        },
+        {
+          "op": "add_edge",
+          "arg": "pants-belt",
+          "line": 3
+        },
+        {
+          "op": "dfs",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        }
+      ]
+    }
+  ]
+}

@@ -115,7 +115,10 @@ class Filing(BuildTestCase):
 
     def test_published_examples_build(self):
         examples = sorted(p for p in (SCRIPTS.parents[1] / "examples").iterdir() if p.is_dir())
-        self.assertEqual([p.name for p in examples], ["avl-trees-p1", "graphs-p1", "heaps-p1", "stacks-p1", "trees-p1"])
+        self.assertEqual([p.name for p in examples], [
+            "avl-trees-p1", "graphs-p1", "heaps-p1", "shortest-paths-p1", "spanning-trees-p1",
+            "stacks-p1", "topological-sort-p1", "trees-p1",
+        ])
         for example in examples:
             with self.subTest(example=example.name):
                 folder = self.root / "_incoming" / example.name

@@ -1,0 +1,209 @@
+{
+  "meta": {
+    "topic": "shortest-paths",
+    "page": 1,
+    "widget": "weighted"
+  },
+  "lines": [
+    {
+      "n": 1,
+      "text": "Dijkstra: shortest paths from A",
+      "box": {
+        "x": 0.1111,
+        "y": 0.1382,
+        "w": 0.7511,
+        "h": 0.0582
+      },
+      "values": [
+        [
+          30,
+          31
+        ]
+      ]
+    },
+    {
+      "n": 2,
+      "text": "A-B 4, A-C 1, C-B 2, B-D 1, C-D 5",
+      "box": {
+        "x": 0.1111,
+        "y": 0.2473,
+        "w": 0.7989,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 3,
+      "text": "visit the closest unvisited node",
+      "box": {
+        "x": 0.1111,
+        "y": 0.3564,
+        "w": 0.7756,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 4,
+      "text": "dist is final once you reach it",
+      "box": {
+        "x": 0.1111,
+        "y": 0.4655,
+        "w": 0.7511,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 5,
+      "text": "A=0, C=1, B=4, D=6",
+      "box": {
+        "x": 0.1111,
+        "y": 0.5745,
+        "w": 0.4411,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 6,
+      "text": "no negative weights!",
+      "box": {
+        "x": 0.1111,
+        "y": 0.6836,
+        "w": 0.4889,
+        "h": 0.0582
+      }
+    }
+  ],
+  "added": [
+    {
+      "after_line": 2,
+      "text": "Each number is the edge's weight: going between A and B costs 4."
+    },
+    {
+      "after_line": 3,
+      "text": "\"Closest\" means the smallest total distance from A so far, not the shortest single edge."
+    },
+    {
+      "after_line": 6,
+      "text": "With a negative weight, use Bellman-Ford instead."
+    }
+  ],
+  "corrections": [
+    {
+      "line": 4,
+      "reading": "a node's distance is final as soon as you reach it",
+      "issue": "A shorter way can turn up later: B is first reached at 4, but A-C-B is only 3.",
+      "correct": "A distance is only final when the node is visited. Until then, lower it whenever you find a shorter way (relax the edge).",
+      "variant": "first_distance_is_final",
+      "ops": [
+        {
+          "op": "add_edge",
+          "arg": "A-B:4",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "A-C:1",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "C-B:2",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "B-D:1",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "C-D:5",
+          "line": 2
+        },
+        {
+          "op": "dijkstra",
+          "arg": "A",
+          "line": 1
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        }
+      ]
+    },
+    {
+      "line": 5,
+      "reading": "A=0, C=1, B=4, D=6",
+      "issue": "B and D were never lowered after shorter ways were found.",
+      "correct": "A=0, C=1, B=3 (through C), D=4 (through C and B).",
+      "misconception": "keeping the first distance found for a node instead of the shortest one"
+    }
+  ],
+  "scenes": [
+    {
+      "ops": [
+        {
+          "op": "add_edge",
+          "arg": "A-B:4",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "A-C:1",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "C-B:2",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "B-D:1",
+          "line": 2
+        },
+        {
+          "op": "add_edge",
+          "arg": "C-D:5",
+          "line": 2
+        },
+        {
+          "op": "dijkstra",
+          "arg": "A",
+          "line": 1
+        },
+        {
+          "op": "step",
+          "line": 3
+        },
+        {
+          "op": "step",
+          "line": 3
+        },
+        {
+          "op": "step",
+          "line": 3
+        },
+        {
+          "op": "step",
+          "line": 3
+        },
+        {
+          "op": "step",
+          "line": 3
+        }
+      ]
+    }
+  ]
+}
