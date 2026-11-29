@@ -132,7 +132,7 @@ Line text is stored verbatim and never rewritten by the build. In the page, less
   - the predict questions per op;
   - its variants, each with an id and a plain-language `claim`, for example `peek_removes_top`: "peek removes the top item".
 
-The page inlines the module as `<script type="module">`, and `package.json` sets `"type": "module"`. `node:test` checks:
+Shared page code lives in `lib/core.js` (pure logic: `correctionMode`, `photoTransform`, predict answers, the step-list model) and `lib/page.js` (screen wiring). `study.py build` puts every JS file into the page unchanged as a `data:` URL in one import map, so the page runs exactly the files the tests import (eng review D3). `package.json` sets `"type": "module"`. `node:test` checks:
 - the state after every op, for the correct behavior and for each variant;
 - empty-structure cases such as underflow;
 - that the manifest matches what the JS exports.
@@ -186,6 +186,8 @@ Topics without a widget get the generic **unverified step list**. That's tested 
   SKILL.md
   template/study-page.html  3-panel layout + Tutor's margin styles
   widgets/<topic>.js|.json  module + manifest, one pair per data structure
+  lib/core.js               pure logic: correctionMode, photoTransform, predict, step list
+  lib/page.js               screen wiring (DOM), imported through the page's import map
   scripts/study.py          one command: ingest, build, index (stdlib only)
   scripts/lesson.py         sole owner of lesson.json + ingest.json: load, validate, hash, lock
   fonts/                    Atkinson Hyperlegible Next subset (license to confirm)
@@ -252,13 +254,13 @@ package.json  README.md  LICENSE
 
 - **M1.** Do the assignment. Pick the slice topic: the photo with the clearest example.
 - **M2.** Write `docs/lesson-format.md`, `scripts/lesson.py` and `study.py ingest` (JPEG only, per eng review D1) with their `unittest` cases. Then hand-write the lesson file for the slice photo, with no AI yet.
-- **M3.** Build the slice widget: module + manifest + 1 variant + `node:test`, including underflow. Build `correctionMode` + tests.
+- **M3.** Build the slice widget: module + manifest + 1 variant + `node:test`, including underflow. Build `lib/core.js` with `correctionMode` + tests.
 - **M4.** Build `template/study-page.html` and `study.py build` (with the escaping test). Build your hand-written lesson, open it, and study from it once.
 - **M5.** Write `SKILL.md`, run it in Claude Code on the slice photo, and diff the result against your hand-written lesson. Two gates:
   - **fidelity:** at least 95% of lines exact and zero "fixed" lines;
   - **boxes:** each line's box covers that line's ink on at least 80% of lines.
   If the boxes fail, add a drag-to-fix-box control before going further.
-- **M6.** Zip the skill, install it in the Claude app, and run both phone paths from Open Question 2. Record the results in the README.
+- **M6.** Zip the skill, install it in the Claude app, and run both phone paths from Open Question 2. Confirm the import-map page runs in iPhone Safari (D3). Record the results in the README.
 - **M7.** Topics 2 and 3: widget, manifest, variants and tests for each, then predict mode and quiz mode.
 - **M8.** PNG/WebP ingest and the HEIC message (D1), print strips, dark mode, tap-to-insert, `study.py index`, the CI workflow, README and the first tagged release.
 - **M9 (ongoing, the "improves over time" loop).**
@@ -705,4 +707,58 @@ REALITY: binding-decisions finding note-set vs one-photo decision drift, correct
 REALITY: numbers pass 95% / 80% / 44px / 5-minute targets are design goals [estimated], not measurements docs/designs/notes-to-study-page.md:231 docs/designs/notes-to-study-page.md:259 docs/designs/notes-to-study-page.md:162 docs/designs/notes-to-study-page.md:235
 REALITY: deferred-asks pass no linked issue docs/designs/notes-to-study-page.md:1
 REALITY: pr-count pass no ship policy; default one PR docs/designs/notes-to-study-page.md:248
+### Section 1: Architecture findings
+1. [CRITICAL] (confidence: 9/10) `docs/designs/notes-to-study-page.md:135` "The page inlines the module as `<script type="module">`" + `:142` "`correctionMode(correction, manifest, answer)` is a pure JS function" + `:188` layout lists only `widgets/<topic>.js|.json`. No file home or joining method for shared JS. (reviewer: Claude, eng review) → R1
+2. [CRITICAL] (confidence: 9/10) `:110` "after the first successful build, the scripts record a hash of all `lines[].text`" vs `:121` "Claude may repair `lesson.json` and rebuild up to 2 times, changing anything except `lines[].text`". Repairs run before any successful build, so the lock does not protect them. → R2
+3. [INFORMATIONAL] (confidence: 8/10) `:222` "If scripts don't run either way, the fallback for phone study is the printed PDF." A page drawn entirely by JS prints blank when scripts don't run. → R3
+4. [CRITICAL] (confidence: 7/10) `:114` "moves the lesson out of `_incoming/` to `~/study-pages/<meta.topic>/p<meta.page>/`": an AI-written topic becomes a path. Remedy carried by exact prior approval (`:82` "`topic` (a slug ...)"): build rejects topic not matching `[a-z0-9-]{1,40}` and page not a positive integer. No question.
+5. [INFORMATIONAL] (confidence: 7/10) Design-twice: Shape 1 (chosen) Python validator + JSON manifests + JS widgets, manifest/JS sync enforced by node:test (`:138`). Shape 2: Node-only toolchain where widgets validate their own ops (deeper, no manifest copy) but needs Node in the Claude app sandbox (unverified). Keep Shape 1; M6 checks Node. Red flags: split ownership and two-ways-to-validate fixed by D2; hand-synced manifest list enforced by test; `SKILL.md` must read variants from `widgets/*.json`, not copy them (implementation detail, no question).
+
+## Decision ledger
+
+### R1: Shared JavaScript file home and how the build joins JS into one offline page
+Finding: Section 1 #1, CRITICAL, confidence 9/10, docs/designs/notes-to-study-page.md:135 / :142 / :188, reviewer Claude (eng review)
+Plan baseline: original proposal: "The page inlines the module as `<script type="module">`" (:135); no file named for `correctionMode` or other shared JS (:188); not previously approved as a joining method.
+Runtime evidence: probe (scratchpad modprobe/probe.html): import map with `data:` URL modules, one importing another by bare name, opened as file:// printed "MODULES OK: stack animate" in Chromium 157.0.8103.78 (`--dump-dom`) and Firefox 160.0.1 (headless screenshot). iOS Safari: unknown.
+Comparison grid:
+
+| Choice | Current | A | B | C |
+|---|---|---|---|---|
+| R1 JS file home + joining | none named (:135, :142, :188); pending | `lib/core.js` + `lib/page.js`; build inlines each file unchanged as a `data:` URL in one import map | `lib/core.js` + `lib/page.js`; build concatenates all JS into one classic script, stripping import/export lines | unspecified; pending |
+| R2 line-lock timing | after first successful build (:110); pending | unchanged, pending | unchanged, pending | unchanged, pending |
+| R3 static vs JS rendering | unspecified; pending | unchanged, pending | unchanged, pending | unchanged, pending |
+| D1 JPEG-first ingest | approved (D1) | same | same | same |
+| D2 two-file Python layout | approved (D2) | same | same | same |
+
+Question D3:
+D3 — How should the page's JavaScript files be stored and joined into one offline file?
+Project/branch/task: notes-to-study-page design review on branch notes-to-study-page-design.
+ELI10: The plan says the page has a tested correction-gate function (notes-to-study-page.md:142) and inlines widget code as a module (:135), but the file layout (:188) has no file for that shared code, and inline modules can't import each other on their own. Something has to join several JavaScript files into one page you can open offline. I tested an "import map" (a small list inside the page that names each file's code) by opening it as a local file in Chromium 157 and Firefox 160, and it worked in both.
+Stakes if we pick wrong: M3/M4 stall when the first widget can't reach the gate code, or the tests check different code from what your page actually runs.
+Recommendation: Import map because the page runs the exact files the tests check, and the probe shows it works offline in two browsers.
+Completeness: A=9/10, B=7/10, C=3/10
+Pros / cons: see each option.
+Net: the page running exactly what was tested versus support for very old browsers.
+Header: JS joining
+Options:
+A) Import map (recommended)
+Add lib/core.js (correctionMode, photoTransform and other pure logic) and lib/page.js (screen wiring). study.py build puts each file into the page unchanged, named in one import map. (human: ~2h / CC: ~10min)
+✅ The page runs the same files node:test checks, byte for byte
+✅ Probe: works opened as a local file in Chromium 157 and Firefox 160
+❌ iPhone Safari needs import map support; unverified until M6
+B) Concatenate files
+Add the same lib/ files, but study.py build glues all the code into one plain script and removes import/export lines. (human: ~3h / CC: ~15min)
+✅ Runs even in older browsers with no module support at all
+✅ One plain script block is easy to read when debugging
+❌ The build rewrites your code, so tests check different text than the page runs
+C) Leave unspecified
+Keep the plan as written and decide while building M3. (no work now)
+✅ No change to the design doc today
+✅ Lets the first widget's real needs shape the choice
+❌ No file for the gate code, so M3/M4 stall on the first import
+
+State: approved
+Actual answer: A) Import map (recommended), D3, 2026-11-29
+Accepted scope: add `lib/core.js` (pure logic incl. `correctionMode`, `photoTransform`) and `lib/page.js` (DOM wiring); `study.py build` inlines every JS file unchanged as a `data:` URL in one import map; M6 confirms iPhone Safari. R2 and R3 remain pending.
+History: none
 <!-- gstack:plan-eng-review:end -->
