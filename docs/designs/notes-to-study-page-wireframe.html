@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks study page sketch</title>
+<!--
+  WIREFRAME, not a design. Rough on purpose: system fonts, gray borders.
+  Exception to "no color": blue and red are the feature itself (added layer vs
+  correction layer), so they stay. Black/gray = the student's own words.
+-->
+<style>
+  :root { --line:#bbb; --ink:#222; --muted:#777; --added:#1f5fbf; --fix:#b3261e; --hl:#fff3b0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; color:var(--ink); background:#fafafa; }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px dashed var(--line); background:#fff; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  header .sub { color:var(--muted); font-size:13px; }
+  .toggles { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+  .toggles label { border:1px solid var(--line); padding:4px 10px; border-radius:4px; font-size:13px; background:#fff; }
+  main { display:grid; grid-template-columns: 28fr 32fr 40fr; gap:16px; padding:16px 20px; }
+  section { border:1px solid var(--line); background:#fff; border-radius:4px; padding:12px; min-width:0; }
+  section h2 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 10px; font-weight:600; }
+
+  /* 1. PHOTO: the real photo, embedded, never edited. Boxes are drawn ON TOP, not into it. */
+  .photo { position:relative; background:repeating-linear-gradient(#fff 0 27px, #cfe0f5 27px 28px); border:1px solid #ddd; padding:14px 14px 14px 40px; font-family:"Comic Sans MS","Segoe Print",cursive; font-size:17px; min-height:360px; }
+  .photo::before { content:""; position:absolute; left:30px; top:0; bottom:0; border-left:1px solid #f0b4b4; }
+  .photo p { margin:0; height:28px; }
+  .photo .box { outline:2px solid #e0b400; outline-offset:1px; }
+  .stamp { font:12px system-ui; color:var(--muted); margin-top:6px; }
+
+  /* 2. TRANSCRIPT: word for word. Added/corrections are separate rows, never edits to a line. */
+  ol.tx { margin:0; padding-left:26px; }
+  ol.tx li { padding:3px 4px; border-radius:3px; cursor:pointer; }
+  ol.tx li.on { background:var(--hl); }
+  .unclear { border-bottom:1px dotted var(--muted); color:var(--muted); }
+  .add { color:var(--added); font-size:13px; margin:2px 0 6px 0; padding-left:8px; border-left:3px solid var(--added); }
+  .fix { color:var(--fix); font-size:13px; margin:4px 0 8px; padding:6px 8px; border:1px dashed var(--fix); border-radius:4px; }
+  .fix button { font-size:12px; margin-top:4px; }
+
+  /* 3. WIDGET: tested, prebuilt. The AI only supplies the example + which line each step highlights. */
+  .controls { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .controls input { width:70px; }
+  button { font:inherit; font-size:13px; border:1px solid #999; background:#fff; border-radius:4px; padding:4px 10px; cursor:pointer; }
+  .stage { display:flex; gap:20px; align-items:flex-end; }
+  .stack { width:120px; min-height:220px; border:2px solid var(--ink); border-top:none; display:flex; flex-direction:column-reverse; padding:6px; gap:6px; }
+  .cell { border:1px solid var(--ink); text-align:center; padding:8px 0; background:#fff; }
+  .cell.top { border-width:2px; }
+  .log { font-size:13px; color:var(--muted); min-height:20px; }
+  .predict { margin-top:12px; border:1px dashed var(--line); padding:8px; border-radius:4px; }
+  .predict .chips { display:flex; gap:6px; margin-top:6px; }
+  .play { display:flex; gap:6px; margin-top:12px; align-items:center; font-size:13px; color:var(--muted); }
+  .split { margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:13px; }
+  .split div { border:1px dashed var(--line); padding:8px; border-radius:4px; }
+
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }  /* phone: photo, transcript, widget stack vertically */
+</style>
+</head>
+<body>
+<header>
+  <h1>Stacks</h1>
+  <span class="sub">from your notes · photo taken Nov 28 · 6 lines read, 1 unclear</span>
+  <div class="toggles">
+    <label>🔒 My notes</label>
+    <label><input type="checkbox" checked> <span style="color:var(--added)">Added</span></label>
+    <label><input type="checkbox" checked> <span style="color:var(--fix)">Corrections</span></label>
+    <label><input type="checkbox"> Quiz mode (hide added)</label>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>1 · Your photo (untouched)</h2>
+    <div class="photo" id="photo">
+      <p data-l="1">Stack = LIFO</p>
+      <p data-l="2">last in first out</p>
+      <p data-l="3">push(x) → add to top</p>
+      <p data-l="4">pop() → remove top</p>
+      <p data-l="5">peek() → remove top + return it</p>
+      <p data-l="6">used for: undo, br?ckets</p>
+    </div>
+    <div class="stamp">Tap a line here or in the typed copy: both light up.</div>
+  </section>
+
+  <section>
+    <h2>2 · Typed copy, word for word</h2>
+    <ol class="tx" id="tx">
+      <li data-l="1">Stack = LIFO</li>
+      <li data-l="2">last in first out</li>
+      <li data-l="3">push(x) → add to top</li>
+      <li data-l="4">pop() → remove top</li>
+      <div class="add">added · pop() on an empty stack is an error, called <b>underflow</b>.</div>
+      <li data-l="5">peek() → remove top + return it</li>
+      <div class="fix">
+        correction? · peek() returns the top <b>without</b> removing it. Your line says it removes it.
+        I read your line as "peek removes the top". Is that what you meant?<br>
+        <button>Yes, that's what I wrote</button> <button>No, you misread it</button>
+        <div style="color:var(--muted);margin-top:4px">Your line stays as written. The red side-by-side demo runs only after you answer.</div>
+      </div>
+      <li data-l="6">used for: undo, <span class="unclear" title="couldn't read this word">[unclear: br?ckets]</span></li>
+      <div class="add">added · also: the call stack, so each function call pushes a frame.</div>
+    </ol>
+  </section>
+
+  <section>
+    <h2>3 · Try it (tested stack widget)</h2>
+    <div class="controls">
+      <input id="val" value="4" aria-label="value">
+      <button id="push">Push</button><button id="pop">Pop</button><button id="peek">Peek</button>
+    </div>
+    <div class="stage">
+      <div class="stack" id="stack"></div>
+      <div>
+        <div class="log" id="log">Example from your notes: push 3, push 7, push 9</div>
+        <div class="predict">
+          <b>Predict:</b> what's on top after pop()?
+          <div class="chips"><button>3</button><button>7</button><button>9</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="play"><button>⏮</button><button>▶</button><button>⏭</button> step 3 of 3 · each step lights up its note line</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:12px">Shown after you tap "Yes, that's what I wrote":</div>
+    <div class="split" style="margin-top:4px">
+      <div><b style="color:var(--fix)">Your peek()</b><br>[9,7,3] → returns 9 → [7,3]<br>stack shrank</div>
+      <div><b>Correct peek()</b><br>[9,7,3] → returns 9 → [9,7,3]<br>stack unchanged</div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // Sketch-only behavior: push/pop/peek + linked line highlight.
+  const s = [3, 7, 9], el = document.getElementById('stack'), log = document.getElementById('log');
+  const lines = n => document.querySelectorAll('[data-l]').forEach(x => x.classList.toggle(x.closest('#photo') ? 'box' : 'on', x.dataset.l == n));
+  const draw = () => { el.innerHTML = s.map((v, i) => `<div class="cell${i === s.length - 1 ? ' top' : ''}">${v}</div>`).join(''); };
+  document.getElementById('push').onclick = () => { s.push(document.getElementById('val').value || '?'); log.textContent = 'push → added to top'; lines(3); draw(); };
+  document.getElementById('pop').onclick = () => { log.textContent = s.length ? `pop → removed ${s.pop()}` : 'pop on empty stack → underflow'; lines(4); draw(); };
+  document.getElementById('peek').onclick = () => { log.textContent = s.length ? `peek → top is ${s[s.length - 1]} (still there)` : 'peek on empty stack → underflow'; lines(5); draw(); };
+  document.querySelectorAll('[data-l]').forEach(x => x.onclick = () => lines(x.dataset.l));
+  draw(); lines(4);
+</script>
+</body>
+</html>
