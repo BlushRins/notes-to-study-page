@@ -111,6 +111,12 @@
   .structure.nodes { flex-direction: column; padding: 0; min-height: 0; }
   .structure.nodes svg { width: 100%; max-width: 440px; height: auto; background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
   .edge { stroke: var(--muted); stroke-width: 2; }
+  .edge.path { stroke: var(--pen); stroke-width: 4; }
+  .edge.done { stroke-dasharray: 5 4; opacity: .5; }
+  .arrow { fill: var(--muted); }
+  .arrow.path { fill: var(--pen); }
+  .arrow.done { opacity: .5; }
+  .edge-label { font: 700 12px system-ui, sans-serif; fill: var(--ink); stroke: #fff; stroke-width: 4px; paint-order: stroke; text-anchor: middle; dominant-baseline: central; }
   .node circle { fill: #fff; stroke: var(--ink); stroke-width: 2; }
   .node text { font: 600 14px system-ui, sans-serif; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
   .node.visited circle { fill: #dbe7f6; }
@@ -124,6 +130,9 @@
   .key.visited::before { background: #dbe7f6; }
   .key.frontier::before { border-style: dashed; }
   .key.path::before { border-color: var(--pen); }
+  .key.edge-path::before, .key.edge-done::before { width: 18px; height: 0; border: 0; border-radius: 0; background: none; vertical-align: 4px; }
+  .key.edge-path::before { border-top: 4px solid var(--pen); }
+  .key.edge-done::before { border-top: 2px dashed var(--muted); }
   .panel-block h4 { margin: 10px 0 4px; font-size: 13px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { min-width: 32px; padding: 2px 8px; border: 1px solid var(--ink); border-radius: 4px; text-align: center; background: #fff; font-variant-numeric: tabular-nums; }

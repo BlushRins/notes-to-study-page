@@ -64,6 +64,7 @@ function svg(tag, attrs = {}, ...children) {
 }
 
 const opLabel = (op) => op.replaceAll('_', ' ');
+const round1 = (value) => Math.round(value * 10) / 10;
 
 // What each highlight means, unless a widget names its own (view.legend).
 const DEFAULT_LEGEND = [['current', 'now'], ['visited', 'visited'], ['frontier', 'waiting'], ['path', 'path']];
@@ -280,17 +281,44 @@ function nodeLink(view, compact = false) {
     box.append(el('span', { class: 'empty' }, view.summary));
   } else {
     const at = Object.fromEntries(view.nodes.map((n) => [n.id, [pad + n.x * (width - 2 * pad), pad + n.y * (height - 2 * pad)]]));
-    const marked = view.nodes.filter((n) => n.mark).map((n) => `${n.label} ${n.mark}`);
+    const legend = view.legend ?? DEFAULT_LEGEND;
+    const meaning = Object.fromEntries(legend);
+    const joiner = view.directed ? '→' : '-';
+    const marked = [
+      ...view.nodes.filter((n) => n.mark).map((n) => `${n.label} ${n.mark}`),
+      ...view.edges.filter((e) => e.mark).map((e) => `${e.from}${joiner}${e.to}: ${meaning[`edge-${e.mark}`] ?? e.mark}`),
+    ];
     const picture = svg('svg', {
       viewBox: `0 0 ${width} ${height}`,
       role: 'img',
       'aria-label': [view.summary, ...marked].join('; '),
     });
+    const labels = [];
     for (const edge of view.edges) {
       const [x1, y1] = at[edge.from];
       const [x2, y2] = at[edge.to];
-      picture.append(svg('line', { class: 'edge', x1, y1, x2, y2 }));
+      const kind = edge.mark ? ` ${edge.mark}` : '';
+      if (view.directed) {
+        // Stop the line at the target's circle and put an arrowhead there.
+        const length = Math.hypot(x2 - x1, y2 - y1) || 1;
+        const [ux, uy] = [(x2 - x1) / length, (y2 - y1) / length];
+        const [tipX, tipY] = [x2 - ux * radius, y2 - uy * radius];
+        const [baseX, baseY] = [tipX - ux * 9, tipY - uy * 9];
+        const corners = [[tipX, tipY], [baseX - uy * 5, baseY + ux * 5], [baseX + uy * 5, baseY - ux * 5]];
+        picture.append(
+          svg('line', { class: `edge${kind}`, x1, y1, x2: round1(baseX), y2: round1(baseY) }),
+          svg('polygon', { class: `arrow${kind}`, points: corners.map((p) => p.map(round1).join(',')).join(' ') }),
+        );
+      } else {
+        picture.append(svg('line', { class: `edge${kind}`, x1, y1, x2, y2 }));
+      }
+      // A weight sits a little before the middle, so two edges that cross
+      // in the middle don't put their weights on the same spot.
+      if (edge.label !== undefined) {
+        labels.push(svg('text', { class: 'edge-label', x: round1(x1 + (x2 - x1) * 0.42), y: round1(y1 + (y2 - y1) * 0.42) }, String(edge.label)));
+      }
     }
+    picture.append(...labels);
     for (const node of view.nodes) {
       const [cx, cy] = at[node.id];
       const group = svg('g', { class: `node ${node.mark ?? ''}`.trim() },
@@ -302,8 +330,7 @@ function nodeLink(view, compact = false) {
       picture.append(group);
     }
     box.append(picture);
-    if (!compact) {
-      const legend = view.legend ?? DEFAULT_LEGEND;
+    if (!compact && legend.length > 0) {
       box.append(el('p', { class: 'legend', 'aria-hidden': 'true' },
         ...legend.map(([mark, text]) => el('span', { class: `key ${mark}` }, text))));
     }
