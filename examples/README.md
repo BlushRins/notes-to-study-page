@@ -1,15 +1,19 @@
 # Examples
 
-`stacks-p1/` is a published sample lesson. Its "notes" photo is synthetic:
-typed text on drawn lined paper, not anyone's handwriting. The lesson shows
-every part of a study page:
+Three published sample lessons. Their "notes" photos are synthetic: typed
+text on drawn lined paper, not anyone's handwriting.
 
-- a fill-in after lines 1, 3 and 5;
-- an unreadable word on line 5;
-- a mistake on line 4 ("peek removes the top"), with a side-by-side replay;
-- a stack example to step through, ending in an underflow.
+- `trees-p1/`: binary search tree insert and inorder/preorder walks, with
+  the mistake "smaller values go right" replayed against the real tree.
+- `graphs-p1/`: BFS and DFS one visit at a time, with the queue or stack,
+  adjacency list and matrix, and the mistake "no need to mark visited".
+- `stacks-p1/`: the first example. It shows every part of a study page:
+  - a fill-in after lines 1, 3 and 5;
+  - an unreadable word on line 5;
+  - a mistake on line 4 ("peek removes the top"), with a side-by-side replay;
+  - a stack example to step through, ending in an underflow.
 
-Build it into a page (the build moves the folder, so copy it first):
+Build one into a page (the build moves the folder, so copy it first):
 
 ```sh
 mkdir -p /tmp/study-pages/_incoming

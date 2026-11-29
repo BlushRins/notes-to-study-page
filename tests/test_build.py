@@ -113,12 +113,16 @@ class Filing(BuildTestCase):
         self.assertTrue(folder.is_dir())
         self.assertFalse((folder / "page.html").exists())
 
-    def test_published_example_builds(self):
-        example = SCRIPTS.parents[1] / "examples" / "stacks-p1"
-        folder = self.root / "_incoming" / "stacks-p1"
-        shutil.copytree(example, folder)
-        page = study.build(folder, self.root)
-        self.assertIn("peek() → remove top + return it", VisibleText.of(page.read_text(encoding="utf-8")))
+    def test_published_examples_build(self):
+        examples = sorted(p for p in (SCRIPTS.parents[1] / "examples").iterdir() if p.is_dir())
+        self.assertEqual([p.name for p in examples], ["graphs-p1", "stacks-p1", "trees-p1"])
+        for example in examples:
+            with self.subTest(example=example.name):
+                folder = self.root / "_incoming" / example.name
+                shutil.copytree(example, folder)
+                page = study.build(folder, self.root)
+                lesson_data = json.loads((example / "lesson.json").read_text(encoding="utf-8"))
+                self.assertIn(lesson_data["lines"][0]["text"], VisibleText.of(page.read_text(encoding="utf-8")))
 
     def test_cli_prints_the_page_path(self):
         folder = self.incoming(VALID)

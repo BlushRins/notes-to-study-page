@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "photo": {
+    "file": "photo.jpg",
+    "sha256": "56484d10872228e3d978d12ded34c7ea306de6f87661891a47ab1aa663c98f1f",
+    "orientation": 1
+  },
+  "date": "2026-11-29",
+  "lines_sha256": "0e3ea6153f2fe927df71b884798781852da819394f3491b76d2d3b5a07d1268f"
+}

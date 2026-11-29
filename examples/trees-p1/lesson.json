@@ -1,0 +1,236 @@
+{
+  "meta": {
+    "topic": "trees",
+    "page": 1,
+    "widget": "bst"
+  },
+  "lines": [
+    {
+      "n": 1,
+      "text": "BST: left < root < right",
+      "box": {
+        "x": 0.1111,
+        "y": 0.1382,
+        "w": 0.5844,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 2,
+      "text": "insert 8, 3, 10, 1, 6, 14",
+      "box": {
+        "x": 0.1111,
+        "y": 0.2473,
+        "w": 0.6078,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 3,
+      "text": "inorder = left, root, right",
+      "box": {
+        "x": 0.1111,
+        "y": 0.3564,
+        "w": 0.6556,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 4,
+      "text": "inorder of a BST is sorted",
+      "box": {
+        "x": 0.1111,
+        "y": 0.4655,
+        "w": 0.6322,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 5,
+      "text": "preorder = root, left, right",
+      "box": {
+        "x": 0.1111,
+        "y": 0.5745,
+        "w": 0.68,
+        "h": 0.0582
+      }
+    },
+    {
+      "n": 6,
+      "text": "insert 5: smaller goes right",
+      "box": {
+        "x": 0.1111,
+        "y": 0.6836,
+        "w": 0.68,
+        "h": 0.0582
+      }
+    }
+  ],
+  "added": [
+    {
+      "after_line": 1,
+      "text": "This holds for every node: everything in its left subtree is smaller, everything in its right subtree bigger."
+    },
+    {
+      "after_line": 4,
+      "text": "That's why an inorder walk prints a BST from smallest to largest."
+    }
+  ],
+  "corrections": [
+    {
+      "line": 6,
+      "reading": "smaller values go to the right of a node",
+      "issue": "In a BST smaller values go left. Sending them right mirrors the tree, and searches look in the wrong place.",
+      "correct": "Go left when the new value is smaller than the node, right when it's bigger.",
+      "variant": "insert_wrong_side",
+      "ops": [
+        {
+          "op": "insert",
+          "arg": 8,
+          "line": 6
+        },
+        {
+          "op": "insert",
+          "arg": 3,
+          "line": 6
+        },
+        {
+          "op": "insert",
+          "arg": 10,
+          "line": 6
+        },
+        {
+          "op": "insert",
+          "arg": 5,
+          "line": 6
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "ops": [
+        {
+          "op": "insert",
+          "arg": 8,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 3,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 10,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 1,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 6,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 14,
+          "line": 2
+        },
+        {
+          "op": "inorder",
+          "line": 3
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        },
+        {
+          "op": "step",
+          "line": 4
+        }
+      ]
+    },
+    {
+      "ops": [
+        {
+          "op": "insert",
+          "arg": 8,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 3,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 10,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 1,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 6,
+          "line": 2
+        },
+        {
+          "op": "insert",
+          "arg": 14,
+          "line": 2
+        },
+        {
+          "op": "preorder",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        },
+        {
+          "op": "step",
+          "line": 5
+        }
+      ]
+    }
+  ]
+}
