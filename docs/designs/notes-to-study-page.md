@@ -107,7 +107,7 @@ photo ──> study.py ingest ──> Claude (follows SKILL.md) ──> lesson.j
    - every `values[]` token parses as the argument type of the manifest's primary insert op;
    - `values[]` is empty when `meta.widget` is null.
 5. **Photo:** the photo file's SHA-256 equals `photo.sha256` in `ingest.json`, and `ingest.json` is the one ingest wrote.
-6. **Frozen lines:** after the first successful build, the scripts record a hash of all `lines[].text` in `ingest.json`. Later builds of the same lesson reject any change to line text.
+6. **Frozen lines:** the first time `study.py build` sees a lesson, `scripts/lesson.py` records a hash of all `lines[].text` in `ingest.json` before checking any other rule. Every repair and later build rejects any change to line text (eng review D4). To redo a bad transcription, re-run ingest.
 
 **Folder naming:**
 - Before writing the lesson, Claude asks whether the photo is a new topic or the next page of an existing one. In Claude Code, it lists the existing topic folders.
@@ -231,7 +231,7 @@ package.json  README.md  LICENSE
 - **Notes untouched:**
   - the build fails when the embedded photo doesn't match `photo.sha256`;
   - the M5 gate passes: on the slice photo, at least 95% of lines in the AI's `lines[].text` match your hand-written lesson character for character, **and zero lines** have a spelling or mistake "fixed".
-- **Every build rule rejects:** `unittest` has one failing-lesson case per rule (shape, references, ids, ops and values, photo hash, frozen lines) plus the escaping case, and it runs in CI.
+- **Every build rule rejects:** `unittest` has one failing-lesson case per rule (shape, references, ids, ops and values, photo hash, frozen lines including a repair that edits a line) plus the escaping case, and it runs in CI.
 - **No untrusted animations:** `node:test` covers every `correctionMode` branch, and the widget, variant, manifest and underflow tests pass in CI.
 - **Works everywhere you are:** the page opens offline on the laptop, the phone outcome from M6 is recorded, and print-to-PDF works.
 - **Speed:** once all 3 topics are done, it takes under 5 minutes from photo to an open page in Claude Code.
@@ -760,5 +760,45 @@ Keep the plan as written and decide while building M3. (no work now)
 State: approved
 Actual answer: A) Import map (recommended), D3, 2026-11-29
 Accepted scope: add `lib/core.js` (pure logic incl. `correctionMode`, `photoTransform`) and `lib/page.js` (DOM wiring); `study.py build` inlines every JS file unchanged as a `data:` URL in one import map; M6 confirms iPhone Safari. R2 and R3 remain pending.
+History: none
+### R2: When the build locks the transcribed line text
+Finding: Section 1 #2, CRITICAL, confidence 9/10, docs/designs/notes-to-study-page.md:110 / :121, reviewer Claude (eng review)
+Plan baseline: original proposal: "6. **Frozen lines:** after the first successful build, the scripts record a hash of all `lines[].text` in `ingest.json`" (:110); repairs: "For rules 1 to 4, Claude may repair `lesson.json` and rebuild up to 2 times, changing anything except `lines[].text`" (:121). Not previously approved as a lock time.
+Runtime evidence: none; no code exists yet. Static read: the repair loop runs before any successful build, so the lock cannot apply to it.
+Comparison grid:
+
+| Choice | Current | A | B |
+|---|---|---|---|
+| R2 line-lock timing | after first successful build (:110); pending | at the first build attempt: `lesson.py` records the line hash in `ingest.json` before running rules 1 to 5; every repair and rebuild must match | after first successful build (unchanged) |
+| R1 JS joining | approved (D3, import map) | same | same |
+| R3 static vs JS rendering | unspecified; pending | unchanged, pending | unchanged, pending |
+| D1 JPEG-first ingest | approved (D1) | same | same |
+| D2 two-file Python layout | approved (D2) | same | same |
+
+Question D4:
+D4 — When should your transcribed lines get locked so no repair can change them?
+Project/branch/task: notes-to-study-page design review on branch notes-to-study-page-design.
+ELI10: The plan locks your typed lines (a fingerprint of every line's text) only after the first build that succeeds (notes-to-study-page.md:110). But if that first build fails, Claude may make up to 2 repairs before then (:121). The rule says repairs must not touch your lines, yet nothing checks it, so a repair could quietly "fix" a word you wrote. Locking at the first build attempt closes that gap.
+Stakes if we pick wrong: lock late, and one repair can rewrite your notes without anyone noticing, which breaks the project's main promise.
+Recommendation: Lock at first attempt because it turns "never edit your lines" into a checked rule during repairs, not just an instruction.
+Completeness: A=10/10, B=6/10
+Pros / cons: see each option.
+Net: a checked guarantee versus letting Claude fix a misread during repairs.
+Header: Line lock
+Options:
+A) Lock at first attempt (recommended)
+The first time study.py build sees a lesson, lesson.py records the line fingerprint in ingest.json before checking anything else. Every repair and rebuild must match it. (human: ~30min / CC: ~5min)
+✅ Repairs can't change your words; the build rejects any that try
+✅ One extra failing-lesson test proves it: a repair that edits a line
+❌ A misread in the first draft is fixed only by re-running ingest
+B) Lock after first success
+Keep the plan as written: the fingerprint is recorded after the first build that passes every rule. (no extra work)
+✅ Claude can still correct a misread line during the first repairs
+✅ No change to the design doc
+❌ Nothing enforces "don't touch the lines" during the up to 2 repairs
+
+State: approved
+Actual answer: A) Lock at first attempt (recommended), D4, 2026-11-29
+Accepted scope: `lesson.py` records the `lines[].text` hash in `ingest.json` the first time `study.py build` sees a lesson, before rules 1 to 5; every repair and later build must match; redoing a transcription means re-running ingest; unittest adds a repair-that-edits-a-line case. R3 remains pending.
 History: none
 <!-- gstack:plan-eng-review:end -->
