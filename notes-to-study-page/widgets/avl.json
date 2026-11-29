@@ -1,0 +1,20 @@
+{
+  "id": "avl",
+  "title": "AVL tree",
+  "insert_op": "insert",
+  "input": { "hint": "a whole number, like 30", "default": "30" },
+  "ops": {
+    "insert": {
+      "arg": "int",
+      "question": { "text": "Which node becomes unbalanced?", "answer": "value" }
+    },
+    "step": {
+      "arg": "none",
+      "question": { "text": "Which node ends up on top after the rotation?", "answer": "value" }
+    }
+  },
+  "variants": {
+    "rotate_wrong_way": { "claim": "a left-heavy node is fixed with a left rotation" },
+    "single_rotation_for_zigzag": { "claim": "one rotation fixes every case, including left-right and right-left" }
+  }
+}

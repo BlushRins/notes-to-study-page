@@ -1,0 +1,25 @@
+{
+  "id": "heap",
+  "title": "Heap",
+  "insert_op": "insert",
+  "input": { "hint": "a whole number like 5, or min / max", "default": "5" },
+  "ops": {
+    "order": { "arg": "label", "choices": ["min", "max"], "question": null },
+    "insert": {
+      "arg": "int",
+      "question": { "text": "Which value is on top after the fix-up?", "answer": "value" }
+    },
+    "extract": {
+      "arg": "none",
+      "question": { "text": "Which value comes out?", "answer": "value" }
+    },
+    "step": {
+      "arg": "none",
+      "question": { "text": "Which value moves next?", "answer": "value" }
+    }
+  },
+  "variants": {
+    "swap_with_wrong_child": { "claim": "when sifting down, it doesn't matter which child you swap with" },
+    "extract_takes_last": { "claim": "extract removes the last value in the array" }
+  }
+}

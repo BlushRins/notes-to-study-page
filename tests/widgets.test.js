@@ -32,6 +32,7 @@ for (const file of readdirSync(widgetsDir).filter((f) => f.endsWith('.json'))) {
 
     for (const [name, spec] of Object.entries(manifest.ops)) {
       assert.ok(ARG_KINDS.has(spec.arg), `${name}: unknown arg kind ${spec.arg}`);
+      if (spec.choices) assert.equal(spec.arg, 'label', `${name}: choices need a label argument`);
       if (spec.question === null) continue; // no predict question for this op
       assert.ok(spec.question.text.trim(), `${name}: question text`);
       assert.ok(ANSWER_KINDS.has(spec.question.answer), `${name}: unknown answer kind`);
