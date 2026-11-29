@@ -1,0 +1,23 @@
+{
+  "id": "stack",
+  "title": "Stack",
+  "insert_op": "push",
+  "ops": {
+    "push": {
+      "arg": "int",
+      "question": { "text": "What's on top now?", "answer": "value" }
+    },
+    "pop": {
+      "arg": "none",
+      "question": { "text": "What's on top now?", "answer": "value_or_empty" }
+    },
+    "peek": {
+      "arg": "none",
+      "question": { "text": "What's on top after peek?", "answer": "value_or_empty" }
+    }
+  },
+  "variants": {
+    "peek_removes_top": { "claim": "peek removes the top item, like pop does" },
+    "pop_removes_bottom": { "claim": "pop takes the item that went in first" }
+  }
+}

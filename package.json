@@ -1,0 +1,8 @@
+{
+  "name": "notes-to-study-page",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/ && python3 -m unittest discover -s tests"
+  }
+}
