@@ -43,6 +43,7 @@ _SKILL = Path(__file__).resolve().parents[1]
 _LIB = _SKILL / "lib"
 _TEMPLATE = _SKILL / "template" / "study-page.html"
 _JSON_LT = chr(92) + "u003c"  # JSON's escape for "<", so note text can't close the script tag
+_ACRONYMS = {"avl", "bst", "bfs", "dfs", "dag", "mst"}  # shown in capitals in page titles
 
 
 class StudyError(Exception):
@@ -300,7 +301,7 @@ def render_page(data: dict, record: dict, manifest: dict | None, photo_path: Pat
     """
     meta = data["meta"]
     lines = data["lines"]
-    title = meta["topic"].replace("-", " ").title()
+    title = " ".join(w.upper() if w in _ACRONYMS else w.capitalize() for w in meta["topic"].split("-"))
     if meta["page"] > 1:
         title += f", page {meta['page']}"
     unclear = sum(1 for line in lines if line.get("unclear"))

@@ -42,7 +42,7 @@ function el(tag, attrs = {}, ...children) {
 }
 
 function describe(step) {
-  if (step.op === 'step') return 'next visit';
+  if (step.op === 'step') return 'next step';
   const name = step.op.replaceAll('_', ' ');
   return step.arg === undefined ? `${name}()` : `${name}(${step.arg})`;
 }
@@ -64,6 +64,9 @@ function svg(tag, attrs = {}, ...children) {
 }
 
 const opLabel = (op) => op.replaceAll('_', ' ');
+
+// What each highlight means, unless a widget names its own (view.legend).
+const DEFAULT_LEGEND = [['current', 'now'], ['visited', 'visited'], ['frontier', 'waiting'], ['path', 'path']];
 
 // Free play lights up the first line where your notes use the same op.
 function lineForEachOp(scenes) {
@@ -217,7 +220,7 @@ function mistakeRun(correction, manifest, widget) {
   const render = () => {
     label.textContent = `Step ${index + 1} of ${correct.length}: ${describe(correct[index])}`;
     note.textContent = index === differ
-      ? `This is where they first differ: "${claim}" isn't how a ${manifest.title.toLowerCase()} works.`
+      ? `This is where they first differ, because of the mistake "${claim}".`
       : '';
     drawRun(yoursBox, widget, yours[index], index === differ);
     drawRun(correctBox, widget, correct[index], index === differ);
@@ -290,20 +293,24 @@ function nodeLink(view, compact = false) {
     }
     for (const node of view.nodes) {
       const [cx, cy] = at[node.id];
-      picture.append(svg('g', { class: `node ${node.mark ?? ''}`.trim() },
+      const group = svg('g', { class: `node ${node.mark ?? ''}`.trim() },
         svg('circle', { cx, cy, r: radius }),
         svg('text', { x: cx, y: cy }, node.label),
-      ));
+      );
+      // A small note under the node, such as an AVL balance factor.
+      if (node.note) group.append(svg('text', { class: 'note', x: cx, y: cy + radius + 10 }, node.note));
+      picture.append(group);
     }
     box.append(picture);
-    if (!compact) box.append(el('p', { class: 'legend', 'aria-hidden': 'true' },
-      el('span', { class: 'key current' }, 'now'),
-      el('span', { class: 'key visited' }, 'visited'),
-      el('span', { class: 'key frontier' }, 'waiting'),
-      el('span', { class: 'key path' }, 'path'),
-    ));
+    if (!compact) {
+      const legend = view.legend ?? DEFAULT_LEGEND;
+      box.append(el('p', { class: 'legend', 'aria-hidden': 'true' },
+        ...legend.map(([mark, text]) => el('span', { class: `key ${mark}` }, text))));
+    }
   }
-  for (const panel of view.panels ?? []) box.append(panelBlock(panel));
+  // Small replay pictures keep only the panels that change step to step.
+  const panels = (view.panels ?? []).filter((panel) => !compact || panel.kind === 'chips');
+  for (const panel of panels) box.append(panelBlock(panel));
   return box;
 }
 
