@@ -45,6 +45,8 @@ RULE_NAMES = {
 _TOPIC_RE = re.compile(r"[a-z0-9-]{1,40}")
 _WIDGET_RE = re.compile(r"[a-z0-9_-]{1,40}")
 _INT_TEXT_RE = re.compile(r"-?[0-9]+")
+_LABEL_RE = re.compile(r"[A-Za-z0-9]{1,8}")
+_EDGE_RE = re.compile(r"[A-Za-z0-9]{1,8}-[A-Za-z0-9]{1,8}")
 WIDGETS_DIR = Path(__file__).resolve().parents[1] / "widgets"
 _SHA_RE = re.compile(r"[0-9a-f]{64}")
 _PHOTO_FILE_RE = re.compile(r"photo\.jpg")
@@ -405,14 +407,15 @@ def _check_ops_and_values(lesson: dict, manifest: dict | None) -> None:
         for index, op in enumerate(ops):
             _check_op(op, manifest, f"{field}[{index}]")
     insert_arg = manifest["ops"][manifest["insert_op"]]["arg"]
+    token_re, kind = (_INT_TEXT_RE, "a whole number") if insert_arg == "int" else (_LABEL_RE, "a node name like A")
     for index, line in enumerate(lesson["lines"]):
         for span_index, (start, end) in enumerate(line.get("values", [])):
             token = line["text"][start:end]
-            if insert_arg == "int" and not _INT_TEXT_RE.fullmatch(token):
+            if not token_re.fullmatch(token):
                 raise LessonError(
                     4,
                     f"lines[{index}].values[{span_index}]",
-                    f"'{token}' isn't a whole number, so tapping it can't {manifest['insert_op']} it",
+                    f"'{token}' isn't {kind}, so tapping it can't {manifest['insert_op']} it",
                 )
 
 
@@ -425,6 +428,10 @@ def _check_op(op: dict, manifest: dict, field: str) -> None:
         raise LessonError(4, f"{field}.arg", f"{op['op']} takes no argument")
     if spec["arg"] == "int" and not _is_int(op.get("arg")):
         raise LessonError(4, f"{field}.arg", f"{op['op']} needs a whole number")
+    if spec["arg"] == "label" and not (isinstance(op.get("arg"), str) and _LABEL_RE.fullmatch(op["arg"])):
+        raise LessonError(4, f"{field}.arg", f"{op['op']} needs a node name like A (letters or digits, up to 8)")
+    if spec["arg"] == "edge" and not (isinstance(op.get("arg"), str) and _EDGE_RE.fullmatch(op["arg"])):
+        raise LessonError(4, f"{field}.arg", f"{op['op']} needs an edge like A-B")
 
 
 # ------------------------------------------------------------------- rule 2

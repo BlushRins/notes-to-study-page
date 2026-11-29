@@ -266,6 +266,51 @@ class OpsAndValues(LessonTestCase):
         self.assertIn("'push'", str(error))
 
 
+GRAPH = {
+    "meta": {"topic": "graphs", "page": 1, "widget": "graph"},
+    "lines": [
+        {"n": 1, "text": "edges: A-B, A-C, B-D", "box": BOX},
+        {"n": 2, "text": "BFS from A -> A B C D", "box": BOX, "values": [[9, 10]]},
+    ],
+    "corrections": [],
+    "scenes": [{"ops": [
+        {"op": "add_edge", "arg": "A-B", "line": 1},
+        {"op": "add_edge", "arg": "A-C", "line": 1},
+        {"op": "bfs", "arg": "A", "line": 2},
+        {"op": "step", "line": 2},
+    ]}],
+}
+
+
+class GraphLessons(LessonTestCase):
+    """Rule 4 for widgets whose ops take node names and edges."""
+
+    def test_graph_lesson_passes(self):
+        self.write_lesson(GRAPH)
+        lesson.check_lesson(self.folder)
+
+    def test_edge_must_look_like_a_dash_b(self):
+        for arg in ("AB", "A--B", "A-", 3, "A B"):
+            with self.subTest(arg=arg):
+                self.fresh_folder()
+                data = copy.deepcopy(GRAPH)
+                data["scenes"][0]["ops"][0]["arg"] = arg
+                self.assertRule(4, "scenes[0].ops[0].arg", data)
+
+    def test_start_node_must_be_a_name(self):
+        for arg in ("A-B", "", "toolongname", 7):
+            with self.subTest(arg=arg):
+                self.fresh_folder()
+                data = copy.deepcopy(GRAPH)
+                data["scenes"][0]["ops"][2]["arg"] = arg
+                self.assertRule(4, "scenes[0].ops[2].arg", data)
+
+    def test_tappable_value_must_be_a_node_name(self):
+        data = copy.deepcopy(GRAPH)
+        data["lines"][1]["values"] = [[3, 9]]  # " from " has spaces, so it can't be a node name
+        self.assertRule(4, "lines[1].values[0]", data)
+
+
 class References(LessonTestCase):
     """Rule 2."""
 
