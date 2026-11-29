@@ -213,11 +213,12 @@ export function view(state) {
     }
     panels.push({ title: 'Tree edges', kind: 'chips', items: run.tree.map((i) => named(state.edges[i])) });
     panels.push({ title: 'Groups', kind: 'chips', items: groupsOf(state, run.group) });
+    const complete = run.tree.length === state.nodes.length - 1;
     panels.push({
       title: 'Edges by weight',
       kind: 'lines',
       items: run.order.map((index, k) => {
-        const status = run.tree.includes(index) ? ' ✓ added' : run.skipped.includes(index) ? ' ✗ makes a cycle' : k === run.next ? ' ← next' : '';
+        const status = run.tree.includes(index) ? ' ✓ added' : run.skipped.includes(index) ? ' ✗ makes a cycle' : k === run.next && !complete ? ' ← next' : '';
         return named(state.edges[index]) + status;
       }),
     });

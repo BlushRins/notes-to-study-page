@@ -145,6 +145,13 @@ test('weighted: kruskal view marks tree edges and skipped edges', () => {
   assert.equal(view.panels.find((p) => p.title === 'Edges by weight').items[3], 'C-D (4) ← next');
 });
 
+test('weighted: once the tree is complete, kruskal points at no next edge', () => {
+  const view = weighted.view(run([...TREE, { op: 'kruskal' }, ...steps(3)]).at(-1).state);
+  assert.deepEqual(view.panels.find((p) => p.title === 'Edges by weight').items, [
+    'A-B (1) ✓ added', 'C-D (2) ✓ added', 'A-C (3) ✓ added', 'B-C (4)', 'B-D (5)',
+  ]);
+});
+
 test('weighted: apply never changes the state it was given', () => {
   const freeze = (value) => {
     if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); }
