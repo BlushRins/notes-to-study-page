@@ -64,19 +64,18 @@ A lesson-file contract with a validator, 3 tested widgets with misconception var
 ### How it works
 
 ```
-photo ──> build_page.py ingest ──> Claude (follows SKILL.md) ──> lesson.json ──> build_page.py build ──> page.html
-           checks format,           reads handwriting,           data only        validates,             offline,
-           strips metadata,         picks the widget and         no code          embeds photo,          3 panels
-           hashes the photo         its variants                                  widget, font
+photo ──> study.py ingest ──> Claude (follows SKILL.md) ──> lesson.json ──> study.py build ──> page.html
+          checks format,      reads handwriting,            data only       validates,          offline,
+          strips metadata,    picks the widget and          no code         embeds photo,       3 panels
+          hashes the photo    its variants                                  widget, font
 ```
-
-**Ingest** (`build_page.py ingest <photo>`), run before the AI writes the lesson:
-- **Formats:** accepts JPEG, PNG and WebP. HEIC is rejected with a message: on iPhone, set Camera > Formats > Most Compatible, or share the photo as JPEG.
+**Ingest** (`study.py ingest <photo>`), run before the AI writes the lesson:
+- **Formats:** M2 accepts JPEG only and rejects anything else with "share the photo as JPEG". PNG and WebP support, plus a HEIC-specific message (on iPhone, set Camera > Formats > Most Compatible), arrive in M8 (eng review D1).
 - **Metadata:** reads the EXIF orientation and the date taken, then strips all metadata (EXIF/GPS, PNG text chunks) without re-encoding pixels. JPEG compressed data and PNG image chunks are copied byte for byte.
 - **Orientation:** the Orientation tag is stripped, so the page rotates the image itself with CSS. A pure function, `photoTransform(orientation)`, maps the recorded value to a rotation, and the line boxes are overlaid on the rotated image. Claude reads the photo as you attached it. `SKILL.md` gives Claude the recorded orientation and requires boxes in the upright, displayed orientation. M5 confirms on one rotated real photo that the boxes land on the right lines.
 - **Output:** writes to a new folder, `~/study-pages/_incoming/<timestamp>/`:
   - `photo.<ext>`, the stripped file;
-  - `ingest.json`, owned by the scripts. The AI never writes or edits it. It holds `photo.file`, `photo.sha256` of the stripped file, `photo.orientation`, and `date` (from the EXIF date taken, or the ingest date if there isn't one).
+  - `ingest.json`, owned by `scripts/lesson.py`, the only code that writes it. The AI never writes or edits it. It holds `photo.file`, `photo.sha256` of the stripped file, `photo.orientation`, and `date` (from the EXIF date taken, or the ingest date if there isn't one).
 - **What "untouched" means:** the embedded bytes equal the file you supplied, minus metadata. If the Claude app re-encodes an upload before the skill sees it, that is outside our control. Milestone M6 records what the app does.
 
 **The lesson file** (`lesson.json`, written by the AI; one widget per lesson; scenes inherit it):
@@ -98,8 +97,8 @@ photo ──> build_page.py ingest ──> Claude (follows SKILL.md) ──> les
   - optional `unverified_steps[]`, a list of states.
 - `scenes[]`: an op list (`push 3`, `pop`), each op tagged with the note line it lights up.
 
-**Build rules.** `build_page.py build` rejects the lesson, with an error naming the field, when any of these fail:
-1. **Shape:** the lesson matches the shape in `docs/lesson-format.md`. Validation lives in code (`validate.py`, stdlib only). The doc describes it, and the unit tests are the source of truth.
+**Build rules.** `study.py build` rejects the lesson, with an error naming the field, when any of these fail:
+1. **Shape:** the lesson matches the shape in `docs/lesson-format.md`. Validation lives in code (`scripts/lesson.py`, stdlib only). The doc describes it, and the unit tests are the source of truth.
 2. **References:** every `line`, `after_line` and op line number exists in `lines[]`, and every offset is within its line's `text`.
 3. **Ids:** `meta.widget` and every `variant` exist in that widget's manifest.
 4. **Ops and values:**
@@ -114,7 +113,7 @@ photo ──> build_page.py ingest ──> Claude (follows SKILL.md) ──> les
 - Before writing the lesson, Claude asks whether the photo is a new topic or the next page of an existing one. In Claude Code, it lists the existing topic folders.
 - A successful build moves the lesson out of `_incoming/` to `~/study-pages/<meta.topic>/p<meta.page>/`.
 - If the target folder already exists, the build refuses and asks instead of overwriting.
-- `build_index.py` groups pages by `meta.topic`.
+- `study.py index` groups pages by `meta.topic`.
 
 Line text is stored verbatim and never rewritten by the build. In the page, lesson JSON sits in `<script type="application/json">` with every `<` in the serialized JSON replaced by the JSON escape `\u003c` (`JSON.parse` turns it back into `<`), and all note text is rendered with `textContent`. A test lesson containing `<`, `&` and `</script>` checks that the built page parses and shows each line verbatim.
 
@@ -167,7 +166,7 @@ Topics without a widget get the generic **unverified step list**. That's tested 
 
 | Context | Lesson folder | Library |
 |---|---|---|
-| Claude Code | `~/study-pages/_incoming/<timestamp>/` until the first successful build, then `~/study-pages/<topic>/p<page>/`. Holds `photo.<ext>`, `ingest.json`, `lesson.json`, `page.html` | `~/study-pages/index.html` (from `build_index.py`) |
+| Claude Code | `~/study-pages/_incoming/<timestamp>/` until the first successful build, then `~/study-pages/<topic>/p<page>/`. Holds `photo.<ext>`, `ingest.json`, `lesson.json`, `page.html` | `~/study-pages/index.html` (from `study.py index`) |
 | Claude app | the sandbox's output folder; `page.html` is handed back as a download | none in the app; move pages to the laptop folder to index them |
 
 - The skill never writes inside the repo checkout.
@@ -187,9 +186,8 @@ Topics without a widget get the generic **unverified step list**. That's tested 
   SKILL.md
   template/study-page.html  3-panel layout + Tutor's margin styles
   widgets/<topic>.js|.json  module + manifest, one pair per data structure
-  scripts/build_page.py     ingest + validate + assemble (stdlib only)
-  scripts/validate.py
-  scripts/build_index.py
+  scripts/study.py          one command: ingest, build, index (stdlib only)
+  scripts/lesson.py         sole owner of lesson.json + ingest.json: load, validate, hash, lock
   fonts/                    Atkinson Hyperlegible Next subset (license to confirm)
 tests/                      node:test for widgets + correctionMode; unittest for every build rule
 tests/fixtures/             synthetic photos + lessons, one per rejection rule and gate branch
@@ -219,7 +217,7 @@ package.json  README.md  LICENSE
 
 1. **Which 3 topics?** Your assignment photos decide this.
 2. **Does the Claude app return a working interactive page on your phone?** M6 tests two paths:
-   - (a) the app runs `build_page.py` and hands back `page.html`, and you check whether it opens in the app's preview or the phone's browser with scripts running;
+   - (a) the app runs `study.py build` and hands back `page.html`, and you check whether it opens in the app's preview or the phone's browser with scripts running;
    - (b) a laptop-built page moved to the phone (cloud drive or USB) and opened in the phone's browser.
    If scripts don't run either way, the fallback for phone study is the printed PDF.
 3. **Skill and repo name, and license.** The repo is currently `idea`. Pick a name and license (MIT is the usual choice for a skill) before the first public push, and confirm the font's license (believed to be SIL OFL).
@@ -253,18 +251,18 @@ package.json  README.md  LICENSE
 **Later:** predict mode, quiz mode, print strips, dark mode, tap-to-insert, the index, CI and releases.
 
 - **M1.** Do the assignment. Pick the slice topic: the photo with the clearest example.
-- **M2.** Write `docs/lesson-format.md`, `build_page.py ingest` and `validate.py` with their `unittest` cases. Then hand-write the lesson file for the slice photo, with no AI yet.
+- **M2.** Write `docs/lesson-format.md`, `scripts/lesson.py` and `study.py ingest` (JPEG only, per eng review D1) with their `unittest` cases. Then hand-write the lesson file for the slice photo, with no AI yet.
 - **M3.** Build the slice widget: module + manifest + 1 variant + `node:test`, including underflow. Build `correctionMode` + tests.
-- **M4.** Build `template/study-page.html` and `build_page.py build` (with the escaping test). Build your hand-written lesson, open it, and study from it once.
+- **M4.** Build `template/study-page.html` and `study.py build` (with the escaping test). Build your hand-written lesson, open it, and study from it once.
 - **M5.** Write `SKILL.md`, run it in Claude Code on the slice photo, and diff the result against your hand-written lesson. Two gates:
   - **fidelity:** at least 95% of lines exact and zero "fixed" lines;
   - **boxes:** each line's box covers that line's ink on at least 80% of lines.
   If the boxes fail, add a drag-to-fix-box control before going further.
 - **M6.** Zip the skill, install it in the Claude app, and run both phone paths from Open Question 2. Record the results in the README.
 - **M7.** Topics 2 and 3: widget, manifest, variants and tests for each, then predict mode and quiz mode.
-- **M8.** Print strips, dark mode, tap-to-insert, `build_index.py`, the CI workflow, README and the first tagged release.
+- **M8.** PNG/WebP ingest and the HEIC message (D1), print strips, dark mode, tap-to-insert, `study.py index`, the CI workflow, README and the first tagged release.
 - **M9 (ongoing, the "improves over time" loop).**
-  1. When a lesson has a correction with no `variant`, `build_page.py` appends a line to `~/study-pages/variant-requests.md`, outside the repo. The line copies only the topic, the widget, the lesson folder, the line number and the correction's `misconception` field, never note text.
+  1. When a lesson has a correction with no `variant`, `study.py build` appends a line to `~/study-pages/variant-requests.md`, outside the repo. The line copies only the topic, the widget, the lesson folder, the line number and the correction's `misconception` field, never note text.
   2. In a development session, you write the new variant and its tests from that description and commit them.
   3. **Re-link:** run the skill in re-link mode on that lesson folder. Claude may set `variant` and `ops[]` on corrections whose `misconception` matches the new variant's claim, and nothing else. The frozen-lines rule rejects any change to line text.
   4. Rebuild, then confirm the new claim on the card.
@@ -685,3 +683,26 @@ issues verified: 11 of 11
 
 Verification is deterministic: a fix counts when its `applied_text` is in the current design and absent from the round-2 snapshot. It confirms applied edits, never a review verdict; no reviewer was launched past the cap.
 <!-- gstack:office-hours:concerns:end -->
+
+<!-- gstack:plan-eng-review:start -->
+## Eng Review (plan-eng-review, 2026-11-29)
+
+**Target:** `docs/designs/notes-to-study-page.md` (this design doc), branch `notes-to-study-page-design`. Report file: this doc.
+
+### Scope record
+feature answers: D1 = "JPEG first, rest M8" (approved 2026-11-29); structure: A, Smaller arrangement (D2, approved 2026-11-29); accepted scope: M2 ingest accepts JPEG only, with PNG/WebP ingest and the HEIC message moved to M8; the Python scripts become `scripts/study.py` (ingest, build, index) and `scripts/lesson.py` (sole owner of `lesson.json` and `ingest.json`); pending remedies: none.
+
+Scope Challenge result: scope reduced per recommendation.
+
+Scope findings (no question needed):
+1. [INFORMATIONAL] (confidence: 9/10) `docs/designs/notes-to-study-page.md:43` "One photo, one lesson, one page" supersedes the logged decision "one self-contained offline HTML file per note set"; decision log updated to match the approved doc.
+2. [INFORMATIONAL] (confidence: 8/10) `docs/designs/notes-to-study-page.md:246` "each tagged release attaches the skill zip" has no step that builds the zip; carried into M8 as part of the approved release plan.
+
+REALITY: premise-table finding unverified=5 Claude app upload path, HEIC handling, font license, Python in the app sandbox, import maps on iOS Safari docs/designs/notes-to-study-page.md:73 docs/designs/notes-to-study-page.md:191 docs/designs/notes-to-study-page.md:223 docs/designs/notes-to-study-page.md:244
+REALITY: already-done pass no remote; only this session's 2 commits touch docs/designs/ docs/designs/notes-to-study-page.md:1
+REALITY: surface-check finding git core.hooksPath and node --test verified; Claude Code attribution setting name unconfirmed docs/designs/notes-to-study-page.md:240
+REALITY: binding-decisions finding note-set vs one-photo decision drift, corrected in the decision log docs/designs/notes-to-study-page.md:43
+REALITY: numbers pass 95% / 80% / 44px / 5-minute targets are design goals [estimated], not measurements docs/designs/notes-to-study-page.md:231 docs/designs/notes-to-study-page.md:259 docs/designs/notes-to-study-page.md:162 docs/designs/notes-to-study-page.md:235
+REALITY: deferred-asks pass no linked issue docs/designs/notes-to-study-page.md:1
+REALITY: pr-count pass no ship policy; default one PR docs/designs/notes-to-study-page.md:248
+<!-- gstack:plan-eng-review:end -->
