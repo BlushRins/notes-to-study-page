@@ -2,7 +2,7 @@
 
 # notes-to-study-page
 
-A Claude skill that turns a photo of your handwritten data-structures notes
+A Claude skill that turns a photo of your handwritten notes, on any subject,
 into one offline, hands-on study page. Your words stay exactly as you wrote
 them. The page works around them:
 
@@ -10,10 +10,12 @@ them. The page works around them:
 - your lines word for word, with any part Claude couldn't read marked;
 - short fill-ins between your lines for what the notes leave out;
 - a question card for each line that looks wrong. It first asks "I read line
-  4 as ... Is that what you meant?" and only shows the fix after you answer;
-- a tested widget to step through: stack, binary search tree, heap, AVL tree,
-  BFS and DFS, Dijkstra, Prim and Kruskal, or topological sort. When your line
-  matches a known mistake, the page plays your version next to the correct one.
+  4 as ... Is that what you meant?" and only shows the fix after you answer.
+
+Notes on data structures and algorithms also get a tested widget to step
+through: stack, binary search tree, heap, AVL tree, BFS and DFS, Dijkstra,
+Prim and Kruskal, or topological sort. When your line matches a known
+mistake, the page plays your version next to the correct one.
 
 ## Install in Claude Code
 
@@ -27,9 +29,11 @@ ln -s "$PWD/notes-to-study-page/notes-to-study-page" ~/.claude/skills/notes-to-s
 
 ## Use it
 
-1. Save a photo of one page of notes as a JPEG, for example
-   `~/study-pages/inbox/bst-1.jpg`. Take it in good light with the page flat.
-2. Ask Claude: "make a study page from ~/study-pages/inbox/bst-1.jpg".
+1. Save a photo of one page of notes as a JPEG, PNG or WebP, for example
+   `~/study-pages/inbox/cells-1.jpg`. Take it in good light with the page
+   flat. iPhones save HEIC by default: export the photo as JPEG, or set
+   Settings > Camera > Formats to Most Compatible.
+2. Ask Claude: "make a study page from ~/study-pages/inbox/cells-1.jpg".
 3. Claude asks whether it's a new topic or the next page of one you have,
    then builds `~/study-pages/<topic>/p<page>/page.html`.
 4. Open `page.html` in any browser. It works offline, and printing it gives
