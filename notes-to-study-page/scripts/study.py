@@ -33,6 +33,10 @@ from string import Template
 import lesson
 
 NOT_SUPPORTED = "only JPEG, PNG and WebP photos are supported; share or export the photo as JPEG and try again"
+HEIC = (
+    "this is a HEIC photo, the iPhone's usual format, which ingest can't read; share or export it as JPEG "
+    "and try again. To take JPEG photos from now on, set Settings > Camera > Formats to Most Compatible"
+)
 DAMAGED = "this photo looks damaged or incomplete; export it again and retry"
 
 _SOS, _EOI = 0xDA, 0xD9
@@ -49,6 +53,7 @@ _WEBP_KEEP = {b"VP8X", b"VP8 ", b"VP8L", b"ALPH", b"ANIM", b"ANMF", b"ICCP"}
 _WEBP_IMAGE = {b"VP8 ", b"VP8L", b"ANMF"}
 _VP8X_EXIF, _VP8X_XMP = 0x08, 0x04  # flags in the first byte of the VP8X chunk
 _MEDIA_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+_HEIC_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1"}
 _REPO = Path(__file__).resolve().parents[2]
 _SKILL = Path(__file__).resolve().parents[1]
 _LIB = _SKILL / "lib"
@@ -81,6 +86,8 @@ def clean_photo(data: bytes) -> tuple[bytes, dict, str]:
         return (*strip_png(data), "png")
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return (*strip_webp(data), "webp")
+    if data[4:8] == b"ftyp" and data[8:12] in _HEIC_BRANDS:
+        raise PhotoError(HEIC)  # reading it would need a package beyond Python's own
     raise PhotoError(NOT_SUPPORTED)
 
 

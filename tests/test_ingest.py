@@ -57,7 +57,7 @@ class StripJpeg(unittest.TestCase):
 
     def test_rejects_formats_it_cant_read(self):
         samples = {
-            "heic": bytes(4) + b"ftypheic" + bytes(40),
+            "avif": bytes(4) + b"ftypavif" + bytes(40),
             "gif": b"GIF89a" + bytes(40),
             "riff but not webp": b"RIFF" + bytes(4) + b"WAVEfmt " + bytes(40),
             "text": b"hello",
@@ -67,6 +67,13 @@ class StripJpeg(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(PhotoError) as caught:
                 study.clean_photo(data)
             self.assertEqual(str(caught.exception), study.NOT_SUPPORTED)
+
+    def test_heic_gets_its_own_message(self):
+        for brand in (b"heic", b"mif1"):
+            with self.subTest(brand=brand), self.assertRaises(PhotoError) as caught:
+                study.clean_photo((24).to_bytes(4, "big") + b"ftyp" + brand + bytes(4) + b"mif1heic")
+            self.assertEqual(str(caught.exception), study.HEIC)
+        self.assertIn("Most Compatible", study.HEIC)
 
     def test_rejects_truncated_jpeg(self):
         original, _ = jpeg_factory.build()
