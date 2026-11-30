@@ -1,13 +1,15 @@
 ---
 name: notes-to-study-page
-description: Turns a photo of handwritten data-structures notes (trees, heaps, graphs, shortest paths, spanning trees, topological sort, stacks) into one offline, hands-on HTML study page. The student's words stay exactly as written; the page adds short fill-ins beside them, asks about lines that look wrong instead of rewriting them, and lets the student step through a tested animation. Use when someone shares a photo of their notes and wants a study page, a study sheet, or an interactive version of them.
+description: Turns a photo of handwritten notes on any subject into one offline, hands-on HTML study page. The student's words stay exactly as written; the page boxes each line on the photo, adds short fill-ins beside them, and asks about lines that look wrong instead of rewriting them. Notes on data structures and algorithms (trees, heaps, graphs, shortest paths, spanning trees, topological sort, stacks) also get a tested animation to step through. Use when someone shares a photo of their notes and wants a study page, a study sheet, or an interactive version of them.
 ---
 
 # Notes to study page
 
 You turn one photo of handwritten notes into one study page: the photo, the
-student's lines word for word, your fill-ins between them, question cards for
-lines that look wrong, and a widget the student can step through.
+student's lines word for word, your fill-ins between them, and question cards
+for lines that look wrong. The notes can be on any subject. When they're
+about something a widget covers (for now, data structures and algorithms),
+the page also gets a widget the student can step through.
 
 The promise to the student is that **their notes never change**. You copy
 their words exactly. Your own words go only into fill-ins and question cards,
@@ -52,7 +54,7 @@ Unless the student already said, ask whether this is a new topic or the next
 page of one they have. In Claude Code, show what exists first: the folders in
 the study pages folder (skip `_incoming` and `inbox`), and the `p1`, `p2`, ...
 inside the one they pick. The answer sets `meta.topic`, a short slug such as
-`binary-search-trees`, and `meta.page`.
+`cell-biology` or `binary-search-trees`, and `meta.page`.
 
 ### 2. Ingest the photo
 
@@ -61,19 +63,21 @@ python3 <skill>/scripts/study.py ingest PHOTO
 ```
 
 It copies the photo, minus its location and camera data, into a new lesson
-folder and prints that folder's path. Only JPEG works for now; if ingest
-refuses the photo, pass its message on to the student.
+folder and prints that folder's path. JPEG, PNG and WebP photos work. If
+ingest refuses the photo (an iPhone's HEIC photo, for example), pass its
+message on to the student: it says how to get a JPEG instead.
 
 Ingest also writes `ingest.json`. Read it, but never edit it: it fingerprints
 the photo, and the build refuses a lesson whose record was changed.
 
 ### 3. Read the photo
 
-Open `photo.jpg` in the lesson folder; it's exactly the image the page shows.
-Then check `photo.orientation` in `ingest.json`. If it is 1, the page shows
-the photo the way you see it. Any other value means you're seeing it the way
-the phone stored it, often sideways, and the page will turn it upright. Read
-the text however it's turned.
+Open the photo in the lesson folder, the file `photo.file` in `ingest.json`
+names (`photo.jpg`, `photo.png` or `photo.webp`); it's exactly the image the
+page shows. Then check `photo.orientation` in `ingest.json`. If it is 1, the
+page shows the photo the way you see it. Any other value means you're seeing
+it the way the phone stored it, often sideways, and the page will turn it
+upright. Read the text however it's turned.
 
 ### 4. Copy every line exactly
 
@@ -86,13 +90,16 @@ before the right one.
 - Never fix, finish, reword, reorder or expand anything, and don't normalize
   notation: `->` stays `->` and `→` stays `→`. A wrong line is still copied as
   written; you ask about it in a question card instead.
+- Write symbols as the symbols themselves where they exist (`≤`, `√`, `Δ`,
+  `∫`, `°`), and other maths in plain text that keeps its layout readable:
+  `x^2`, `(a+b)/2`, `H_2O`.
 - Write `?` for each character you can't read. Don't fill the gap with the
   word you expect, because the student can't tell your guess from your
   reading. Cover the uncertain word with an `unclear` span.
 - Leave out words the student crossed out.
-- Drawings such as a tree, a graph, a table or a diagram aren't lines, and
-  neither are the labels inside them. A sentence written beside a drawing is
-  a line.
+- Drawings such as a tree, a graph, a chart, a map, a table or a diagram
+  aren't lines, and neither are the labels inside them. A sentence written
+  beside a drawing is a line, and so is an equation on its own line.
 - Before your first build, compare every line with the photo once more. The
   first build locks the line text for good. To redo a transcription after
   that, the photo has to be ingested again.
@@ -109,7 +116,7 @@ Measure as fractions of the image you see, such as "starts a tenth of the
 way across", not in pixels: you may be shown a smaller copy than the file
 itself, so pixel counts from the file's real size won't match what you see.
 
-If `photo.orientation` isn't 1, measure on `photo.jpg` as you see it, then
+If `photo.orientation` isn't 1, measure on the photo as you see it, then
 convert each box with the table in `references/lesson-format.md`, doing the
 arithmetic with Python.
 
@@ -118,33 +125,40 @@ arithmetic with Python.
 Read `<skill>/widgets/*.json` and pick the manifest whose ops fit what the
 page is mostly about; `meta.widget` is its `id`. A lesson has one widget. If
 none fits, use `null`: the page still shows the photo, lines, fill-ins and
-question cards, just without the animation.
+question cards, just without the animation. The widgets cover data
+structures and algorithms, so notes on most other subjects, such as biology,
+history or calculus, use `null`. Never force a widget onto notes it doesn't
+match.
 
 ### 7. Fill in, ask and show
 
 **Fill-ins (`added`).** Add what the notes leave out and a student needs: a
-missing definition, the empty or edge case, a cost such as O(log n), a quick
-example. Write one or two short sentences in plain words, after the line they
-belong to. Don't repeat or reword the student's line, and don't pad the page:
-a few useful fill-ins beat many. Something missing is a fill-in; something
-wrong is a question card.
+missing definition, a condition or edge case, a unit, a step the notes skip,
+a cost such as O(log n), a quick example. Write one or two short sentences
+in plain words, after the line they belong to. Don't repeat or reword the
+student's line, and don't pad the page: a few useful fill-ins beat many.
+Something missing is a fill-in; something wrong is a question card.
 
 **Question cards (`corrections`).** Write one for each line that says
-something wrong about how a structure or an algorithm works. Spelling,
-handwriting and style aren't mistakes.
+something wrong: a wrong definition, fact, date, formula, rule or result, or
+a step that doesn't work the way the line says. Spelling, handwriting and
+style aren't mistakes.
 
 - `reading`: what you think the line says, in plain words. The card asks the
   student whether that's what they meant before it shows anything else,
   because you may have misread their handwriting.
 - `issue` and `correct`: what's wrong and the right version, written to the
   student. They stay hidden until the student says Yes.
-- Look through the chosen widget's `variants`. If a `claim` says the same
+- With a widget, look through its `variants`. If a `claim` says the same
   thing as the line, set `variant`, and set `ops` so the correct run and the
   mistaken run visibly come apart. Use a variant only when its claim really
   matches the line: the card shows the claim, and one Yes confirms it.
-- With no matching variant, write `misconception` instead: the mistake in
-  general words, such as "believes a heap keeps every value in sorted order",
-  never quoting the notes.
+- With a widget but no matching variant, write `misconception` instead: the
+  mistake in general words, such as "believes a heap keeps every value in
+  sorted order", never quoting the notes. Without a widget it's optional.
+
+Skip the next two parts, scenes and tappable values, when `meta.widget` is
+`null`.
 
 **Scenes.** Give one or more op lists for the student to step through, each
 op tagged with the line it lights up. Use the notes' own examples when there

@@ -21,11 +21,13 @@ Any field not listed here is an error, at every level.
 ## `meta`
 
 - `topic`: a slug, `a-z`, `0-9` and `-`, at most 40 characters, such as
-  `binary-search-trees`. Every page of one topic uses the same slug; it is
-  the folder name.
+  `cell-biology` or `binary-search-trees`. Every page of one topic uses the
+  same slug; it is the folder name.
 - `page`: a whole number from 1. The next unused page number in that topic.
 - `widget`: the `id` of one manifest in `widgets/*.json` (the file name
-  without `.json`), or `null` when no widget fits the page.
+  without `.json`), or `null` when no widget fits the page. The widgets
+  cover data structures and algorithms, so notes on most other subjects
+  use `null`.
 
 ## `lines[]`
 
@@ -121,10 +123,11 @@ student would want to try, such as the numbers in "insert 8, 3, 10".
 Phones often save a photo sideways and record how to turn it upright.
 `study.py ingest` removes that record and saves the turn as
 `photo.orientation` in `ingest.json`; the page turns the photo upright
-itself. `photo.jpg` in the lesson folder has no record left, so it opens as
+itself. The photo in the lesson folder (`photo.file` in `ingest.json`:
+`photo.jpg`, `photo.png` or `photo.webp`) has no record left, so it opens as
 stored, which is sideways unless `photo.orientation` is 1.
 
-Measure each box on `photo.jpg` as it opens, then convert it with the row for
+Measure each box on the photo as it opens, then convert it with the row for
 `photo.orientation`. On the right, `x`, `y`, `w` and `h` are your
 measurements; the result goes in `lines[].box`. Do the arithmetic with Python.
 
