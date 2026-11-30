@@ -50,7 +50,7 @@ _EDGE_RE = re.compile(r"[A-Za-z0-9]{1,8}-[A-Za-z0-9]{1,8}")
 _WEIGHTED_EDGE_RE = re.compile(r"[A-Za-z0-9]{1,8}-[A-Za-z0-9]{1,8}:-?[0-9]{1,3}")
 WIDGETS_DIR = Path(__file__).resolve().parents[1] / "widgets"
 _SHA_RE = re.compile(r"[0-9a-f]{64}")
-_PHOTO_FILE_RE = re.compile(r"photo\.jpg")
+_PHOTO_FILE_RE = re.compile(r"photo\.(jpg|png)")
 _EPS = 1e-9
 
 
@@ -119,7 +119,7 @@ def _check_ingest_shape(record: object) -> None:
     if not isinstance(photo, dict) or set(photo) != {"file", "sha256", "orientation"}:
         raise bad("photo", "unexpected keys")
     if not isinstance(photo["file"], str) or not _PHOTO_FILE_RE.fullmatch(photo["file"]):
-        raise bad("photo.file", "must be photo.jpg")
+        raise bad("photo.file", "must be photo.jpg or photo.png")
     if not isinstance(photo["sha256"], str) or not _SHA_RE.fullmatch(photo["sha256"]):
         raise bad("photo.sha256", "must be a 64-character hex fingerprint")
     if not _is_int(photo["orientation"]) or not 1 <= photo["orientation"] <= 8:

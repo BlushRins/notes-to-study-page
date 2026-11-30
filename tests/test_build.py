@@ -19,6 +19,7 @@ SKILL = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
 
 import jpeg_factory  # noqa: E402
+import png_factory  # noqa: E402
 import study  # noqa: E402
 from lesson import LessonError  # noqa: E402
 from test_lesson import VALID  # noqa: E402
@@ -185,6 +186,13 @@ class Page(BuildTestCase):
         html = page.read_text(encoding="utf-8")
         embedded = re.search(r'src="data:image/jpeg;base64,([^"]+)"', html).group(1)
         self.assertEqual(base64.b64decode(embedded), (page.parent / "photo.jpg").read_bytes())
+
+    def test_png_photo_is_embedded_as_png(self):
+        self.photo.write_bytes(png_factory.build()[0])
+        page = self.build(VALID)
+        html = page.read_text(encoding="utf-8")
+        embedded = re.search(r'src="data:image/png;base64,([^"]+)"', html).group(1)
+        self.assertEqual(base64.b64decode(embedded), (page.parent / "photo.png").read_bytes())
 
     def test_line_boxes_hidden_until_the_photo_is_turned(self):
         html = self.build(VALID).read_text(encoding="utf-8")  # the synthetic photo has orientation 6

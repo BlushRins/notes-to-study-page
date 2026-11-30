@@ -4,13 +4,12 @@
     python3 study.py ingest PHOTO [--root DIR]
     python3 study.py build FOLDER [--root DIR]
 
-ingest copies a JPEG photo of your notes into a new folder under
+ingest copies a JPEG or PNG photo of your notes into a new folder under
 ~/study-pages/_incoming/ and prints that folder's path. The copy has its
 location data and other metadata removed, while the image data itself is
 kept byte for byte, along with the color profile. Then lesson.py records the
 photo's fingerprint, orientation and date in ingest.json.
 
-Only JPEG is accepted for now (eng review D1). PNG and WebP come later.
 Set STUDY_PAGES_DIR, or pass --root, to keep study pages somewhere other
 than ~/study-pages. Study pages never go inside this repo.
 
@@ -26,18 +25,26 @@ import datetime as _dt
 import json
 import os
 import sys
+import zlib
 from html import escape
 from pathlib import Path
 from string import Template
 
 import lesson
 
-NOT_JPEG = "only JPEG photos are supported for now; share or export the photo as JPEG and try again"
+NOT_SUPPORTED = "only JPEG and PNG photos are supported; share or export the photo as JPEG and try again"
 DAMAGED = "this photo looks damaged or incomplete; export it again and retry"
 
 _SOS, _EOI = 0xDA, 0xD9
 _APP0, _APP1, _APP2, _APP14 = 0xE0, 0xE1, 0xE2, 0xEE
 _STANDALONE = {0x01, *range(0xD0, 0xD8)}  # TEM and RST0-RST7 carry no length
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+# The PNG chunks that hold the picture or set how its colors display.
+_PNG_KEEP = {
+    b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"bKGD", b"pHYs", b"sBIT",
+    b"gAMA", b"cHRM", b"sRGB", b"iCCP", b"cICP", b"mDCV", b"cLLI",
+}
+_MEDIA_TYPES = {".jpg": "image/jpeg", ".png": "image/png"}
 _REPO = Path(__file__).resolve().parents[2]
 _SKILL = Path(__file__).resolve().parents[1]
 _LIB = _SKILL / "lib"
@@ -58,7 +65,17 @@ class BuildError(StudyError):
     """The page can't be built or filed."""
 
 
-# ------------------------------------------------------------ JPEG cleaning
+# ----------------------------------------------------------- photo cleaning
+
+
+def clean_photo(data: bytes) -> tuple[bytes, dict, str]:
+    """Return (cleaned photo, info, file extension), going by the photo's bytes
+    rather than its name. info is as described in strip_jpeg."""
+    if data.startswith(b"\xff\xd8"):
+        return (*strip_jpeg(data), "jpg")
+    if data.startswith(_PNG_SIGNATURE):
+        return (*strip_png(data), "png")
+    raise PhotoError(NOT_SUPPORTED)
 
 
 def strip_jpeg(data: bytes) -> tuple[bytes, dict]:
@@ -75,7 +92,7 @@ def strip_jpeg(data: bytes) -> tuple[bytes, dict]:
     info["date"] the Exif date taken as YYYY-MM-DD, or None.
     """
     if data[:2] != b"\xff\xd8":
-        raise PhotoError(NOT_JPEG)
+        raise PhotoError(NOT_SUPPORTED)
     out = bytearray(data[:2])
     info = {"orientation": 1, "date": None}
     exif_read = False
@@ -147,6 +164,50 @@ def _keep(marker: int, payload: bytes) -> bool:
     if 0xE0 <= marker <= 0xEF or marker == 0xFE:  # other APPn, COM
         return False
     return True
+
+
+def strip_png(data: bytes) -> tuple[bytes, dict]:
+    """Return (cleaned PNG, info) for one PNG file's bytes.
+
+    Kept, byte for byte: the header, palette and image data, and the chunks
+    that set how the colors display (color profile, gamma, transparency).
+    Removed: text chunks (which can hold XMP with GPS location), Exif, the
+    timestamp, every other extra chunk (animation frames too, which leaves
+    the still image), and anything after the end chunk.
+
+    info is as described in strip_jpeg, read from the eXIf chunk.
+    """
+    if not data.startswith(_PNG_SIGNATURE):
+        raise PhotoError(NOT_SUPPORTED)
+    out = bytearray(_PNG_SIGNATURE)
+    info = {"orientation": 1, "date": None}
+    seen_data = False
+    i, size = len(_PNG_SIGNATURE), len(data)
+    while True:
+        if i + 12 > size:
+            raise PhotoError(DAMAGED)
+        length = int.from_bytes(data[i:i + 4], "big")
+        kind = data[i + 4:i + 8]
+        end = i + 12 + length
+        if end > size or zlib.crc32(data[i + 4:end - 4]) != int.from_bytes(data[end - 4:end], "big"):
+            raise PhotoError(DAMAGED)
+        if i == len(_PNG_SIGNATURE) and kind != b"IHDR":
+            raise PhotoError(DAMAGED)
+        if kind in _PNG_KEEP:
+            out += data[i:end]
+        elif kind == b"eXIf":
+            info.update(read_exif(_tiff_block(data[i + 8:end - 4])))
+        seen_data = seen_data or kind == b"IDAT"
+        i = end
+        if kind == b"IEND":
+            if not seen_data:
+                raise PhotoError(DAMAGED)
+            return bytes(out), info
+
+
+def _tiff_block(exif: bytes) -> bytes:
+    """Exif chunks hold a bare TIFF block, but some apps keep JPEG's prefix."""
+    return exif[6:] if exif.startswith(b"Exif\x00\x00") else exif
 
 
 def read_exif(tiff: bytes) -> dict:
@@ -228,7 +289,7 @@ def ingest(photo: Path, root: Path) -> Path:
         data = photo.read_bytes()
     except OSError as exc:
         raise PhotoError(f"can't read {photo}: {exc.strerror}") from None
-    clean, info = strip_jpeg(data)
+    clean, info, extension = clean_photo(data)
 
     incoming = root / "_incoming"
     incoming.mkdir(parents=True, exist_ok=True)
@@ -243,10 +304,11 @@ def ingest(photo: Path, root: Path) -> Path:
     else:
         raise PhotoError(f"too many ingests in one second under {incoming}")
 
-    (folder / "photo.jpg").write_bytes(clean)
+    photo_file = f"photo.{extension}"
+    (folder / photo_file).write_bytes(clean)
     lesson.write_ingest_record(
         folder,
-        "photo.jpg",
+        photo_file,
         orientation=info["orientation"],
         date=info["date"] or _dt.date.today().isoformat(),
     )
@@ -311,7 +373,7 @@ def render_page(data: dict, record: dict, manifest: dict | None, photo_path: Pat
     photo = base64.b64encode(photo_path.read_bytes()).decode("ascii")
     photo_panel = (
         '<div class="photo-frame">'
-        f'<img src="data:image/jpeg;base64,{photo}" alt="Photo of your notes: {escape(title)}">'
+        f'<img src="data:{_MEDIA_TYPES[photo_path.suffix]};base64,{photo}" alt="Photo of your notes: {escape(title)}">'
         + "".join(_box_html(line, hide_boxes) for line in lines)
         + "</div>"
     )
@@ -409,7 +471,7 @@ def _module_url(path: Path) -> str:
 def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser(prog="study.py", description="Turn photos of your notes into study pages.")
     commands = parser.add_subparsers(dest="command", required=True)
-    ingest_cmd = commands.add_parser("ingest", help="copy a JPEG photo into a new lesson folder, without its metadata")
+    ingest_cmd = commands.add_parser("ingest", help="copy a JPEG or PNG photo into a new lesson folder, without its metadata")
     ingest_cmd.add_argument("photo", type=Path)
     ingest_cmd.add_argument("--root", type=Path, default=None, help="study pages folder (default: ~/study-pages)")
     build_cmd = commands.add_parser("build", help="check a lesson folder and write its page.html")
