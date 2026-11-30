@@ -1,4 +1,4 @@
-"""`study.py ingest`: JPEG and PNG, metadata stripped, image data untouched.
+"""`study.py ingest`: JPEG, PNG and WebP, metadata stripped, image data untouched.
 
 Run from the repo root: python3 -m unittest discover -s tests
 """
@@ -17,6 +17,7 @@ import jpeg_factory  # noqa: E402
 import lesson  # noqa: E402
 import png_factory  # noqa: E402
 import study  # noqa: E402
+import webp_factory  # noqa: E402
 from study import PhotoError  # noqa: E402
 
 
@@ -57,7 +58,8 @@ class StripJpeg(unittest.TestCase):
     def test_rejects_formats_it_cant_read(self):
         samples = {
             "heic": bytes(4) + b"ftypheic" + bytes(40),
-            "webp": b"RIFF" + bytes(4) + b"WEBPVP8 " + bytes(40),
+            "gif": b"GIF89a" + bytes(40),
+            "riff but not webp": b"RIFF" + bytes(4) + b"WAVEfmt " + bytes(40),
             "text": b"hello",
             "empty": b"",
         }
@@ -139,6 +141,56 @@ class StripPng(unittest.TestCase):
             self.assertEqual(str(caught.exception), study.DAMAGED)
 
 
+class StripWebp(unittest.TestCase):
+    def test_removes_metadata_and_keeps_image_chunks(self):
+        original, expected = webp_factory.build()
+        clean, _ = study.strip_webp(original)
+        self.assertEqual(clean, expected)
+        for leaked in (jpeg_factory.GPS_TEXT, b"EXIF", b"XMP ", b"ZZZZ"):
+            self.assertNotIn(leaked, clean)
+
+    def test_clears_the_exif_and_xmp_flags(self):
+        clean, _ = study.strip_webp(webp_factory.build()[0])
+        self.assertEqual(clean[20], webp_factory.ICC, "the VP8X flags byte keeps only the color profile flag")
+
+    def test_clean_photo_picks_webp_by_its_bytes(self):
+        original, expected = webp_factory.build()
+        self.assertEqual(study.clean_photo(original), (expected, {"orientation": 6, "date": "2026-11-28"}, "webp"))
+
+    def test_reads_orientation_and_date_in_both_byte_orders(self):
+        for order in ("II", "MM"):
+            with self.subTest(order=order):
+                original, _ = webp_factory.build(exif_payload=jpeg_factory.exif(orientation=3, order=order))
+                self.assertEqual(study.strip_webp(original)[1], {"orientation": 3, "date": "2026-11-28"})
+
+    def test_reads_exif_that_kept_the_jpeg_prefix(self):
+        chunk = webp_factory.chunk(b"EXIF", jpeg_factory.exif())
+        original = webp_factory.riff(webp_factory.vp8x(webp_factory.EXIF) + webp_factory.IMAGE + chunk)
+        self.assertEqual(study.strip_webp(original)[1], {"orientation": 6, "date": "2026-11-28"})
+
+    def test_simple_webp_passes_through(self):
+        original = webp_factory.riff(webp_factory.IMAGE)
+        self.assertEqual(study.strip_webp(original), (original, {"orientation": 1, "date": None}))
+
+    def test_rejects_truncated_webp(self):
+        original, _ = webp_factory.build()
+        end = 8 + int.from_bytes(original[4:8], "little")
+        for cut in (13, 30, 50, end - 1):
+            with self.subTest(cut=cut), self.assertRaises(PhotoError) as caught:
+                study.strip_webp(original[:cut])
+            self.assertEqual(str(caught.exception), study.DAMAGED)
+
+    def test_rejects_webp_without_image_data(self):
+        samples = {
+            "header only": webp_factory.riff(webp_factory.vp8x(0)),
+            "chunk longer than the file": webp_factory.riff(b"VP8L" + (99).to_bytes(4, "little") + bytes(8)),
+        }
+        for name, data in samples.items():
+            with self.subTest(name=name), self.assertRaises(PhotoError) as caught:
+                study.strip_webp(data)
+            self.assertEqual(str(caught.exception), study.DAMAGED)
+
+
 class Ingest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -161,15 +213,18 @@ class Ingest(unittest.TestCase):
         self.assertIsNone(record["lines_sha256"])
         self.assertEqual(self.photo.read_bytes(), self.original, "the original photo must not be modified")
 
-    def test_png_becomes_photo_png(self):
-        original, expected = png_factory.build()
-        self.photo.write_bytes(original)  # still named .jpg: ingest goes by the bytes
-        folder = study.ingest(self.photo, self.root)
-        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["ingest.json", "photo.png"])
-        self.assertEqual((folder / "photo.png").read_bytes(), expected)
-        record = json.loads((folder / "ingest.json").read_text(encoding="utf-8"))
-        self.assertEqual(record["photo"]["file"], "photo.png")
-        self.assertEqual(record["photo"]["orientation"], 6)
+    def test_png_and_webp_keep_their_format(self):
+        for extension, factory in (("png", png_factory), ("webp", webp_factory)):
+            with self.subTest(extension=extension):
+                original, expected = factory.build()
+                self.photo.write_bytes(original)  # still named .jpg: ingest goes by the bytes
+                folder = study.ingest(self.photo, self.root)
+                photo_file = f"photo.{extension}"
+                self.assertEqual(sorted(p.name for p in folder.iterdir()), ["ingest.json", photo_file])
+                self.assertEqual((folder / photo_file).read_bytes(), expected)
+                record = json.loads((folder / "ingest.json").read_text(encoding="utf-8"))
+                self.assertEqual(record["photo"]["file"], photo_file)
+                self.assertEqual(record["photo"]["orientation"], 6)
 
     def test_date_falls_back_to_today(self):
         original, _ = jpeg_factory.build(exif_payload=jpeg_factory.exif(date=None))

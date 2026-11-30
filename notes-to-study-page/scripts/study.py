@@ -4,7 +4,7 @@
     python3 study.py ingest PHOTO [--root DIR]
     python3 study.py build FOLDER [--root DIR]
 
-ingest copies a JPEG or PNG photo of your notes into a new folder under
+ingest copies a JPEG, PNG or WebP photo of your notes into a new folder under
 ~/study-pages/_incoming/ and prints that folder's path. The copy has its
 location data and other metadata removed, while the image data itself is
 kept byte for byte, along with the color profile. Then lesson.py records the
@@ -32,7 +32,7 @@ from string import Template
 
 import lesson
 
-NOT_SUPPORTED = "only JPEG and PNG photos are supported; share or export the photo as JPEG and try again"
+NOT_SUPPORTED = "only JPEG, PNG and WebP photos are supported; share or export the photo as JPEG and try again"
 DAMAGED = "this photo looks damaged or incomplete; export it again and retry"
 
 _SOS, _EOI = 0xDA, 0xD9
@@ -44,7 +44,11 @@ _PNG_KEEP = {
     b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"bKGD", b"pHYs", b"sBIT",
     b"gAMA", b"cHRM", b"sRGB", b"iCCP", b"cICP", b"mDCV", b"cLLI",
 }
-_MEDIA_TYPES = {".jpg": "image/jpeg", ".png": "image/png"}
+# The WebP chunks that hold the picture (frames and transparency too) or its color profile.
+_WEBP_KEEP = {b"VP8X", b"VP8 ", b"VP8L", b"ALPH", b"ANIM", b"ANMF", b"ICCP"}
+_WEBP_IMAGE = {b"VP8 ", b"VP8L", b"ANMF"}
+_VP8X_EXIF, _VP8X_XMP = 0x08, 0x04  # flags in the first byte of the VP8X chunk
+_MEDIA_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 _REPO = Path(__file__).resolve().parents[2]
 _SKILL = Path(__file__).resolve().parents[1]
 _LIB = _SKILL / "lib"
@@ -75,6 +79,8 @@ def clean_photo(data: bytes) -> tuple[bytes, dict, str]:
         return (*strip_jpeg(data), "jpg")
     if data.startswith(_PNG_SIGNATURE):
         return (*strip_png(data), "png")
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return (*strip_webp(data), "webp")
     raise PhotoError(NOT_SUPPORTED)
 
 
@@ -203,6 +209,46 @@ def strip_png(data: bytes) -> tuple[bytes, dict]:
             if not seen_data:
                 raise PhotoError(DAMAGED)
             return bytes(out), info
+
+
+def strip_webp(data: bytes) -> tuple[bytes, dict]:
+    """Return (cleaned WebP, info) for one WebP file's bytes.
+
+    Kept, byte for byte: the image data (lossy or lossless, transparency and
+    animation frames) and the color profile. Removed: Exif and XMP (which
+    hold GPS location, camera and dates), any other chunk, and anything after
+    the end the file states. The header's Exif and XMP flags are cleared to
+    match. info is as described in strip_jpeg, read from the EXIF chunk.
+    """
+    if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise PhotoError(NOT_SUPPORTED)
+    end = 8 + int.from_bytes(data[4:8], "little")
+    if end > len(data):
+        raise PhotoError(DAMAGED)
+    body = bytearray()
+    info = {"orientation": 1, "date": None}
+    seen_image = False
+    i = 12
+    while i < end:
+        if i + 8 > end:
+            raise PhotoError(DAMAGED)
+        kind = data[i:i + 4]
+        length = int.from_bytes(data[i + 4:i + 8], "little")
+        if i + 8 + length > end or (kind == b"VP8X" and length != 10):
+            raise PhotoError(DAMAGED)
+        stop = min(i + 8 + length + length % 2, end)  # chunks are padded to an even length
+        if kind == b"VP8X":
+            flags = data[i + 8] & ~(_VP8X_EXIF | _VP8X_XMP)
+            body += data[i:i + 8] + bytes((flags,)) + data[i + 9:stop]
+        elif kind in _WEBP_KEEP:
+            body += data[i:stop]
+        elif kind == b"EXIF":
+            info.update(read_exif(_tiff_block(data[i + 8:i + 8 + length])))
+        seen_image = seen_image or kind in _WEBP_IMAGE
+        i = stop
+    if not seen_image:
+        raise PhotoError(DAMAGED)
+    return b"RIFF" + (len(body) + 4).to_bytes(4, "little") + b"WEBP" + bytes(body), info
 
 
 def _tiff_block(exif: bytes) -> bytes:
@@ -471,7 +517,7 @@ def _module_url(path: Path) -> str:
 def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser(prog="study.py", description="Turn photos of your notes into study pages.")
     commands = parser.add_subparsers(dest="command", required=True)
-    ingest_cmd = commands.add_parser("ingest", help="copy a JPEG or PNG photo into a new lesson folder, without its metadata")
+    ingest_cmd = commands.add_parser("ingest", help="copy a JPEG, PNG or WebP photo into a new lesson folder, without its metadata")
     ingest_cmd.add_argument("photo", type=Path)
     ingest_cmd.add_argument("--root", type=Path, default=None, help="study pages folder (default: ~/study-pages)")
     build_cmd = commands.add_parser("build", help="check a lesson folder and write its page.html")

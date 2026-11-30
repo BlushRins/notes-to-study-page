@@ -425,11 +425,14 @@ class Photo(LessonTestCase):
         (self.folder / "ingest.json").write_text(json.dumps(record), encoding="utf-8")
         self.assertRule(5, "photo.sha256")
 
-    def test_png_photo_is_accepted(self):
-        (self.folder / "photo.jpg").rename(self.folder / "photo.png")
-        lesson.write_ingest_record(self.folder, "photo.png", orientation=6, date="2026-11-28")
-        self.write_lesson(VALID)
-        self.assertEqual(lesson.check_lesson(self.folder), VALID)
+    def test_png_and_webp_photos_are_accepted(self):
+        for photo_file in ("photo.png", "photo.webp"):
+            with self.subTest(photo_file=photo_file):
+                self.fresh_folder()
+                (self.folder / "photo.jpg").rename(self.folder / photo_file)
+                lesson.write_ingest_record(self.folder, photo_file, orientation=6, date="2026-11-28")
+                self.write_lesson(VALID)
+                self.assertEqual(lesson.check_lesson(self.folder), VALID)
 
     def test_photo_with_another_name_is_rejected(self):
         self.write_lesson(VALID)
