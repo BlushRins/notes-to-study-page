@@ -54,3 +54,8 @@ npm test
 runs the widget and page-logic tests (`node --test`) and the build-rule tests
 (Python `unittest`). The design and its decisions are in
 [docs/designs/notes-to-study-page.md](docs/designs/notes-to-study-page.md).
+
+## License
+
+[MIT](LICENSE): use it, change it and share it, as long as the license file
+comes along.
